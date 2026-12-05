@@ -2,11 +2,12 @@ package kz.altyn.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kz.altyn.market.data.model.Product
-import kz.altyn.market.data.repository.ProductRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kz.altyn.market.data.model.Product
+import kz.altyn.market.data.repository.ProductRepository
 
 data class ProductUiState(
     val isLoading: Boolean = false,
@@ -22,24 +23,29 @@ class ProductViewModel(
     private val _uiState = MutableStateFlow(ProductUiState())
     val uiState: StateFlow<ProductUiState> = _uiState
 
-    // Загрузка активных товаров каталога
     fun loadProducts() {
         viewModelScope.launch {
-            _uiState.value = ProductUiState(isLoading = true)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null
+            )
 
             try {
                 val products = repository.getActiveProducts()
 
-                _uiState.value = ProductUiState(
-                    products = products
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    products = products,
+                    error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load products")
             }
         }
     }
 
-    // Получение товара по ID
     fun loadProduct(productId: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -53,19 +59,16 @@ class ProductViewModel(
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     selectedProduct = product,
-                    error = if (product == null) {
-                        "Product not found"
-                    } else {
-                        null
-                    }
+                    error = if (product == null) "Product not found" else null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load product")
             }
         }
     }
 
-    // Поиск по названию товара
     fun searchProducts(query: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -82,15 +85,17 @@ class ProductViewModel(
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    products = filteredProducts
+                    products = filteredProducts,
+                    error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to search products")
             }
         }
     }
 
-    // Сброс поиска
     fun resetSearch() {
         loadProducts()
     }

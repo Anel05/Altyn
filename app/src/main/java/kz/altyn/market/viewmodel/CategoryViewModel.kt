@@ -6,6 +6,7 @@ import kz.altyn.market.data.model.Category
 import kz.altyn.market.data.repository.CategoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class CategoryUiState(
@@ -33,6 +34,8 @@ class CategoryViewModel(
                 _uiState.value = CategoryUiState(
                     categories = categories
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load categories")
             }
@@ -60,6 +63,8 @@ class CategoryViewModel(
                         null
                     }
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load category")
             }

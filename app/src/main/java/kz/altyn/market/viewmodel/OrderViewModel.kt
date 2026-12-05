@@ -6,6 +6,7 @@ import kz.altyn.market.data.model.Order
 import kz.altyn.market.data.repository.OrderRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class OrderUiState(
@@ -39,6 +40,8 @@ class OrderViewModel(
                     createdOrders = orders,
                     isSuccess = true
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = OrderUiState(
                     error = e.localizedMessage
@@ -63,6 +66,8 @@ class OrderViewModel(
                     isLoading = false,
                     orders = orders
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load orders")
             }
@@ -89,6 +94,8 @@ class OrderViewModel(
                         null
                     }
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load order")
             }

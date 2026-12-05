@@ -10,6 +10,7 @@ import kz.altyn.market.data.repository.ProductRepository
 import kz.altyn.market.data.repository.StoreRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class SellerUiState(
@@ -45,6 +46,8 @@ class SellerViewModel(
                     isLoading = false,
                     store = store
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load store")
             }
@@ -70,6 +73,8 @@ class SellerViewModel(
                     store = savedStore,
                     message = "Store created successfully"
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to create store")
             }
@@ -79,14 +84,22 @@ class SellerViewModel(
     // Обновление магазина
     fun updateStore(store: Store) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 storeRepository.updateStore(store)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     store = store,
                     message = "Store updated successfully",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to update store")
             }
@@ -109,6 +122,8 @@ class SellerViewModel(
                     isLoading = false,
                     products = products
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load products")
             }
@@ -118,6 +133,11 @@ class SellerViewModel(
     // Добавление товара
     fun addProduct(product: Product) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 productRepository.addProduct(product)
 
@@ -125,10 +145,13 @@ class SellerViewModel(
                     productRepository.getSellerProducts(product.sellerId)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     products = products,
                     message = "Product added successfully",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to add product")
             }
@@ -138,6 +161,11 @@ class SellerViewModel(
     // Обновление товара
     fun updateProduct(product: Product) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 productRepository.updateProduct(product)
 
@@ -145,10 +173,13 @@ class SellerViewModel(
                     productRepository.getSellerProducts(product.sellerId)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     products = products,
                     message = "Product updated successfully",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to update product")
             }
@@ -158,6 +189,11 @@ class SellerViewModel(
     // Удаление товара
     fun deleteProduct(productId: String, sellerId: String) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 productRepository.deleteProduct(productId)
 
@@ -165,10 +201,13 @@ class SellerViewModel(
                     productRepository.getSellerProducts(sellerId)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     products = products,
                     message = "Product deleted successfully",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to delete product")
             }
@@ -182,6 +221,11 @@ class SellerViewModel(
         isActive: Boolean
     ) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 productRepository.setProductActive(
                     productId,
@@ -192,10 +236,13 @@ class SellerViewModel(
                     productRepository.getSellerProducts(sellerId)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     products = products,
                     message = "Product availability updated",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to update product availability")
             }
@@ -218,6 +265,8 @@ class SellerViewModel(
                     isLoading = false,
                     orders = orders
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load orders")
             }
@@ -231,6 +280,11 @@ class SellerViewModel(
         status: String
     ) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                message = null
+            )
             try {
                 orderRepository.updateOrderStatus(orderId, status)
 
@@ -238,10 +292,13 @@ class SellerViewModel(
                     orderRepository.getSellerOrders(sellerId)
 
                 _uiState.value = _uiState.value.copy(
+                    isLoading = false,
                     orders = orders,
                     message = "Order status updated",
                     error = null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to update order status")
             }

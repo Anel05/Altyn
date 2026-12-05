@@ -6,6 +6,7 @@ import kz.altyn.market.data.model.Store
 import kz.altyn.market.data.repository.StoreRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class StoreUiState(
@@ -33,6 +34,8 @@ class StoreViewModel(
                 _uiState.value = StoreUiState(
                     store = store
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load store")
             }
@@ -54,6 +57,8 @@ class StoreViewModel(
                     store = savedStore,
                     isSuccess = true
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to create store")
             }
@@ -72,9 +77,12 @@ class StoreViewModel(
                 repository.updateStore(store)
 
                 _uiState.value = StoreUiState(
+                    isLoading = false,
                     store = store,
                     isSuccess = true
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to update store")
             }

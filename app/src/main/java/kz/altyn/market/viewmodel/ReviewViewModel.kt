@@ -2,11 +2,12 @@ package kz.altyn.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kz.altyn.market.data.model.Review
-import kz.altyn.market.data.repository.ReviewRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kz.altyn.market.data.model.Review
+import kz.altyn.market.data.repository.ReviewRepository
 
 data class ReviewUiState(
     val isLoading: Boolean = false,
@@ -23,35 +24,40 @@ class ReviewViewModel(
     private val _uiState = MutableStateFlow(ReviewUiState())
     val uiState: StateFlow<ReviewUiState> = _uiState
 
-    // Загрузка отзывов товара
     fun loadProductReviews(productId: String) {
         viewModelScope.launch {
-            _uiState.value = ReviewUiState(isLoading = true)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null
+            )
 
             try {
-                val reviews =
-                    repository.getProductReviews(productId)
+                val reviews = repository.getProductReviews(productId)
 
-                val averageRating =
-                    if (reviews.isEmpty()) 0.0
-                    else reviews.map { it.rating }.average()
+                val averageRating = if (reviews.isEmpty()) {
+                    0.0
+                } else {
+                    reviews.map { it.rating }.average()
+                }
 
                 _uiState.value = ReviewUiState(
                     reviews = reviews,
                     averageRating = averageRating
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load reviews")
             }
         }
     }
 
-    // Добавление отзыва
     fun addReview(review: Review) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
-                error = null
+                error = null,
+                isSuccess = false
             )
 
             try {
@@ -60,33 +66,40 @@ class ReviewViewModel(
                 val reviews =
                     repository.getProductReviews(review.productId)
 
+                val averageRating = if (reviews.isEmpty()) {
+                    0.0
+                } else {
+                    reviews.map { it.rating }.average()
+                }
+
                 _uiState.value = ReviewUiState(
                     reviews = reviews,
-                    averageRating = if (reviews.isEmpty()) {
-                        0.0
-                    } else {
-                        reviews.map { it.rating }.average()
-                    },
+                    averageRating = averageRating,
                     isSuccess = true
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to add review")
             }
         }
     }
 
-    // Отзывы покупателя
     fun loadBuyerReviews(buyerId: String) {
         viewModelScope.launch {
-            _uiState.value = ReviewUiState(isLoading = true)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null
+            )
 
             try {
-                val reviews =
-                    repository.getBuyerReviews(buyerId)
+                val reviews = repository.getBuyerReviews(buyerId)
 
                 _uiState.value = ReviewUiState(
                     reviews = reviews
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setError(e, "Failed to load buyer reviews")
             }
