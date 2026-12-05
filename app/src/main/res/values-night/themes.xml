@@ -1,7 +1,32 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
     <style name="Base.Theme.Altyn" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+        <item name="colorPrimary">@color/altyn_forest_green</item>
+        <item name="colorOnPrimary">@color/altyn_on_forest</item>
+        <item name="colorSecondary">@color/altyn_sage_green</item>
+        <item name="colorOnSecondary">@color/altyn_graphite</item>
+        <item name="colorTertiary">@color/altyn_gold</item>
+        <item name="colorOnTertiary">@color/altyn_graphite</item>
+        <item name="colorSurface">@color/altyn_warm_white</item>
+        <item name="colorOnSurface">@color/altyn_graphite</item>
+        <item name="colorOutline">@color/altyn_card_border</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Altyn.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Altyn.HeadlineMedium</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Altyn.TitleLarge</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Altyn.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Altyn.BodyMedium</item>
+        <item name="materialButtonStyle">@style/Widget.Altyn.Button</item>
+        <item name="materialCardViewStyle">@style/Widget.Altyn.Card</item>
+        <item name="textInputStyle">@style/Widget.Altyn.TextInputLayout</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/altyn_warm_white</item>
+        <item name="android:windowBackground">@color/altyn_warm_white</item>
+    </style>
+    <style name="Theme.Altyn" parent="Base.Theme.Altyn" />
+    <style name="Widget.Altyn.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#354239</item>
     </style>
 </resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="altyn_warm_white">#1D211F</color>
+    <color name="altyn_card_white">#272C29</color>
+    <color name="altyn_card_border">#454C47</color>
+    <color name="altyn_forest_green">#8FAA8B</color>
+    <color name="altyn_sage_green">#A9C5A5</color>
+    <color name="altyn_gold">#E3BD68</color>
+    <color name="altyn_graphite">#F0EEE9</color>
+    <color name="altyn_on_forest">#17251D</color>
+    <color name="altyn_field_hint">#B7BDB8</color>
+    <color name="altyn_field_stroke">#737B75</color>
+</resources>

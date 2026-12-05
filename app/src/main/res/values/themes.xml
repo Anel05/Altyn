@@ -1,9 +1,97 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
     <style name="Base.Theme.Altyn" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/altyn_forest_green</item>
+        <item name="colorOnPrimary">@color/altyn_on_forest</item>
+        <item name="colorSecondary">@color/altyn_sage_green</item>
+        <item name="colorOnSecondary">@color/altyn_graphite</item>
+        <item name="colorTertiary">@color/altyn_gold</item>
+        <item name="colorOnTertiary">@color/altyn_graphite</item>
+        <item name="colorSurface">@color/altyn_warm_white</item>
+        <item name="colorOnSurface">@color/altyn_graphite</item>
+        <item name="colorOutline">@color/altyn_card_border</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Altyn.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Altyn.HeadlineMedium</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Altyn.TitleLarge</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Altyn.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Altyn.BodyMedium</item>
+        <item name="materialButtonStyle">@style/Widget.Altyn.Button</item>
+        <item name="materialCardViewStyle">@style/Widget.Altyn.Card</item>
+        <item name="textInputStyle">@style/Widget.Altyn.TextInputLayout</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/altyn_warm_white</item>
+        <item name="android:windowBackground">@color/altyn_warm_white</item>
     </style>
 
     <style name="Theme.Altyn" parent="Base.Theme.Altyn" />
+
+    <style name="TextAppearance.Altyn.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/altyn_graphite</item>
+    </style>
+    <style name="TextAppearance.Altyn.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/altyn_graphite</item>
+    </style>
+    <style name="TextAppearance.Altyn.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/altyn_graphite</item>
+    </style>
+    <style name="TextAppearance.Altyn.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textColor">@color/altyn_graphite</item>
+    </style>
+    <style name="TextAppearance.Altyn.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textColor">@color/altyn_graphite</item>
+    </style>
+
+    <style name="Widget.Altyn.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/altyn_forest_green</item>
+        <item name="android:textColor">@color/altyn_on_forest</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="rippleColor">@color/altyn_sage_green</item>
+    </style>
+    <style name="Widget.Altyn.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">@color/altyn_card_white</item>
+        <item name="strokeColor">@color/altyn_card_border</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+    <style name="Widget.Altyn.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/altyn_field_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="hintTextColor">@color/altyn_field_hint</item>
+        <item name="android:textColorHint">@color/altyn_field_hint</item>
+    </style>
+    <style name="Widget.Altyn.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#E7EFE5</item>
+    </style>
 </resources>
+
+
