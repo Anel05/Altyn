@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/altyn_warm_white" android:gravity="center" android:orientation="vertical" android:padding="28dp">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="start" android:layout_marginBottom="24dp" android:text="Корзина" android:textColor="@color/altyn_graphite" android:textSize="31sp" android:textStyle="bold" />
+  <LinearLayout android:id="@+id/bag_empty_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical">
+    <TextView android:layout_width="116dp" android:layout_height="116dp" android:background="@drawable/bg_category_home" android:gravity="center" android:text="♧" android:textColor="@color/altyn_forest_green" android:textSize="56sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:gravity="center" android:text="Здесь скоро будут ваши находки" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:gravity="center" android:text="Добавляйте любимые товары в корзину — мы бережно сохраним их здесь." android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/bag_content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone">
+    <TextView android:id="@+id/bag_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:textColor="@color/altyn_graphite" android:textSize="16sp" android:textStyle="bold" />
+    <GridLayout android:id="@+id/bag_cart_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="2" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/bag_checkout" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="18dp" android:text="Перейти к оформлению" />
+  </LinearLayout>
+  <com.google.android.material.button.MaterialButton android:id="@+id/continue_shopping" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="24dp" android:text="Перейти к покупкам" />
+</LinearLayout>

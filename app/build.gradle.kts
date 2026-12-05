@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "kz.altyn.market"
+
     compileSdk {
         version = release(37)
     }
@@ -34,31 +35,34 @@ android {
 }
 
 dependencies {
+    // Android
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
 
-    // Firebase BoM
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    // Fragments — UI Dev1
+    implementation("androidx.fragment:fragment-ktx:1.8.9")
 
-    // Firebase Authentication
-    implementation("com.google.firebase:firebase-auth")
-
-    // Cloud Firestore
-    implementation("com.google.firebase:firebase-firestore")
-
-    // Firebase Storage
-    implementation("com.google.firebase:firebase-storage")
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    // Lifecycle / MVVM
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
 
+    // Firebase
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-storage")
+
+    // Coroutines
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+
+    // Unit tests
+    testImplementation(libs.junit)
+
+    // Instrumentation tests
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
 }

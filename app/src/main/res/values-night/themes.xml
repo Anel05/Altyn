@@ -2,6 +2,12 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.Altyn" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+    </style>
+
+    <style name="Theme.Altyn" parent="Base.Theme.Altyn" />
+
+    <style name="Widget.Altyn.BottomNav.ActiveIndicator"
+        parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#354239</item>
     </style>
 </resources>
