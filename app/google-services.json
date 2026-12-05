@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "491585743560",
+    "project_id": "altyn-7777",
+    "storage_bucket": "altyn-7777.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:491585743560:android:2ae8b09253a12b395953fd",
+        "android_client_info": {
+          "package_name": "kz.altyn.market"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7a6yXVTdrkZguIo4sGPCdjgzDw0xtWrY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
