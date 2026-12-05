@@ -9,9 +9,18 @@ class UserRepository(
         FirebaseFirestore.getInstance()
 ) {
 
-    private val usersCollection = firestore.collection("users")
+    private val usersCollection =
+        firestore.collection("users")
 
     suspend fun createUserProfile(user: User) {
+        require(user.uid.isNotBlank()) {
+            "User ID cannot be empty"
+        }
+
+        require(user.role in listOf("BUYER", "SELLER")) {
+            "Invalid user role"
+        }
+
         usersCollection
             .document(user.uid)
             .set(user)
@@ -19,18 +28,31 @@ class UserRepository(
     }
 
     suspend fun getUserProfile(uid: String): User? {
-        val document = usersCollection
+        require(uid.isNotBlank()) {
+            "User ID cannot be empty"
+        }
+
+        val snapshot = usersCollection
             .document(uid)
             .get()
             .await()
 
-        return document.toObject(User::class.java)
+        return snapshot.toObject(User::class.java)
     }
 
     suspend fun updateUserProfile(user: User) {
+        require(user.uid.isNotBlank()) {
+            "User ID cannot be empty"
+        }
+
         usersCollection
             .document(user.uid)
-            .set(user)
+            .update(
+                mapOf(
+                    "name" to user.name,
+                    "photoUrl" to user.photoUrl
+                )
+            )
             .await()
     }
 }

@@ -12,8 +12,10 @@ import kotlinx.coroutines.launch
 data class AuthUiState(
     val isLoading: Boolean = false,
     val isSuccess: Boolean = false,
-    val error: String? = null,
-    val user: User? = null
+    val isLoggedIn: Boolean = false,
+    val user: User? = null,
+    val message: String? = null,
+    val error: String? = null
 )
 
 class AuthViewModel(
@@ -36,17 +38,23 @@ class AuthViewModel(
 
             try {
                 val firebaseUser = repository.register(
-                    name = name,
-                    email = email,
-                    password = password,
-                    role = role
+                    name,
+                    email,
+                    password,
+                    role
                 )
 
-                val user = userRepository.getUserProfile(firebaseUser.uid)
+                val user = userRepository.getUserProfile(
+                    firebaseUser.uid
+                ) ?: throw IllegalStateException(
+                    "User profile not found"
+                )
 
                 _uiState.value = AuthUiState(
                     isSuccess = true,
-                    user = user
+                    isLoggedIn = true,
+                    user = user,
+                    message = "Registration successful"
                 )
 
             } catch (e: Exception) {
@@ -57,25 +65,25 @@ class AuthViewModel(
         }
     }
 
-    // Авторизация
+    // Вход
     fun login(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
 
             try {
                 val firebaseUser = repository.login(email, password)
-                val user = userRepository.getUserProfile(firebaseUser.uid)
 
-                if (user == null) {
-                    _uiState.value = AuthUiState(
-                        error = "User profile not found"
-                    )
-                    return@launch
-                }
+                val user = userRepository.getUserProfile(
+                    firebaseUser.uid
+                ) ?: throw IllegalStateException(
+                    "User profile not found"
+                )
 
                 _uiState.value = AuthUiState(
                     isSuccess = true,
-                    user = user
+                    isLoggedIn = true,
+                    user = user,
+                    message = "Login successful"
                 )
 
             } catch (e: Exception) {
@@ -86,15 +94,24 @@ class AuthViewModel(
         }
     }
 
-    // Получение профиля пользователя
-    fun loadUserProfile(uid: String) {
+    // Восстановление сессии
+    fun checkSession() {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
 
             try {
+                val uid = repository.getCurrentUserId()
+
+                if (uid == null) {
+                    _uiState.value = AuthUiState()
+                    return@launch
+                }
+
                 val user = userRepository.getUserProfile(uid)
 
                 if (user == null) {
+                    repository.logout()
+
                     _uiState.value = AuthUiState(
                         error = "User profile not found"
                     )
@@ -103,25 +120,53 @@ class AuthViewModel(
 
                 _uiState.value = AuthUiState(
                     isSuccess = true,
-                    user = user
+                    isLoggedIn = true,
+                    user = user,
+                    message = "Session restored"
                 )
 
             } catch (e: Exception) {
                 _uiState.value = AuthUiState(
-                    error = e.localizedMessage ?: "Failed to load profile"
+                    error = e.localizedMessage
+                        ?: "Session check failed"
                 )
             }
         }
     }
 
-    // Сброс состояния
-    fun resetState() {
-        _uiState.value = AuthUiState()
+    // Восстановление пароля
+    fun resetPassword(email: String) {
+        viewModelScope.launch {
+            _uiState.value = AuthUiState(isLoading = true)
+
+            try {
+                repository.resetPassword(email)
+
+                _uiState.value = AuthUiState(
+                    isSuccess = true,
+                    message = "Password reset email sent"
+                )
+
+            } catch (e: Exception) {
+                _uiState.value = AuthUiState(
+                    error = e.localizedMessage
+                        ?: "Password reset failed"
+                )
+            }
+        }
     }
 
-    // Выход из аккаунта
+    // Выход
     fun logout() {
         repository.logout()
-        resetState()
+
+        _uiState.value = AuthUiState(
+            message = "Logged out successfully"
+        )
+    }
+
+    // Очистка сообщений
+    fun resetState() {
+        _uiState.value = AuthUiState()
     }
 }
