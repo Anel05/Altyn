@@ -21,6 +21,7 @@ import kz.altyn.market.ui.BagFragment
 import kz.altyn.market.ui.ExploreFragment
 import kz.altyn.market.ui.HomeFragment
 import kz.altyn.market.ui.OnboardingFragment
+import kz.altyn.market.ui.ProfileFragment
 import kz.altyn.market.ui.ProductDetailFragment
 import kz.altyn.market.ui.SavedProductsFragment
 import kz.altyn.market.ui.CompareProductsFragment
@@ -102,6 +103,10 @@ class MainActivity : AppCompatActivity() {
         if (!preferences.getBoolean(KEY_ONBOARDING_DONE, false)) showOnboarding()
         else navigateToTab(R.id.nav_home)
     }
+
+    fun openProfile() = openUtilityScreen(ProfileFragment(), "profile")
+
+    fun openSellerStudio() = openUtilityScreen(kz.altyn.market.ui.seller.SellerStudioFragment(), "seller_studio")
 
     fun openSearch(query: String = "") {
         searchQuery = query

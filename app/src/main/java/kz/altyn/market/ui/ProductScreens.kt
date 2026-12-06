@@ -28,6 +28,8 @@ private val muted = Color.rgb(107, 113, 109)
 private val forest = Color.rgb(31, 77, 58)
 private val paper = Color.rgb(250, 247, 242)
 private fun View.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+private fun android.content.Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+private fun Fragment.dp(value: Int) = requireContext().dp(value)
 
 private class LegacyProductDetailFragment : Fragment() {
     private val model: ShopViewModel by activityViewModels()
@@ -66,7 +68,7 @@ private class LegacyProductDetailFragment : Fragment() {
         val swipe = android.view.GestureDetector(requireContext(), object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(event: android.view.MotionEvent) = true
             override fun onFling(start: android.view.MotionEvent?, end: android.view.MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (start != null && kotlin.math.abs(start.x - end.x) > dp(45) && kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY)) {
+                if (start != null && kotlin.math.abs(start.x - end.x) > requireContext().dp(45) && kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY)) {
                     galleryIndex = (galleryIndex + if (start.x > end.x) 1 else galleryImages.lastIndex).rem(galleryImages.size)
                     CatalogImageLoader.into(photo, galleryImages[galleryIndex])
                     galleryIndicator.text = "${galleryIndex + 1} / ${galleryImages.size}"
