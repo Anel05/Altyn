@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/altyn_warm_white">
+
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment_container"
         android:layout_width="0dp"
@@ -13,22 +14,50 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
-    <com.google.android.material.bottomnavigation.BottomNavigationView
+
+    <FrameLayout
         android:id="@+id/bottom_navigation"
-        android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="10dp"
+        android:layout_width="264dp"
+        android:layout_height="72dp"
+        android:layout_marginBottom="17dp"
         android:background="@drawable/bg_bottom_nav"
-        android:elevation="12dp"
-        app:itemActiveIndicatorStyle="@style/Widget.Altyn.BottomNav.ActiveIndicator"
-        app:itemIconSize="25dp"
-        app:itemIconTint="@color/altyn_nav_tint"
-        app:itemRippleColor="@color/altyn_sage_tint"
-        app:labelVisibilityMode="unlabeled"
-        app:menu="@menu/bottom_navigation_menu"
+        android:elevation="20dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent">
+
+        <View
+            android:id="@+id/nav_selection"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_gravity="start|center_vertical"
+            android:background="@drawable/bg_nav_selected"
+            android:elevation="5dp" />
+
+        <LinearLayout
+            android:id="@+id/nav_items"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+        android:elevation="6dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp">
+
+            <FrameLayout android:id="@+id/nav_home" style="@style/AltynGlassNavItem" android:contentDescription="Главная">
+                <ImageView android:id="@+id/nav_home_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_home" />
+            </FrameLayout>
+            <FrameLayout android:id="@+id/nav_search" style="@style/AltynGlassNavItem" android:contentDescription="Поиск">
+                <ImageView android:id="@+id/nav_search_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_search" />
+            </FrameLayout>
+            <FrameLayout android:id="@+id/nav_explore" style="@style/AltynGlassNavItem" android:contentDescription="Каталог">
+                <ImageView android:id="@+id/nav_explore_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_explore" />
+            </FrameLayout>
+            <FrameLayout android:id="@+id/nav_bag" style="@style/AltynGlassNavItem" android:contentDescription="Корзина">
+                <ImageView android:id="@+id/nav_bag_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_bag" />
+                <TextView android:id="@+id/nav_bag_badge" android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="top|end" android:layout_marginTop="7dp" android:layout_marginEnd="7dp" android:background="@drawable/bg_product_badge" android:gravity="center" android:textColor="@color/altyn_forest_green" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

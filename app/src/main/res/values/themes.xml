@@ -90,7 +90,26 @@
         <item name="android:textColorHint">@color/altyn_field_hint</item>
     </style>
     <style name="Widget.Altyn.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">#E7EFE5</item>
+        <item name="android:width">56dp</item>
+        <item name="android:height">56dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+        <item name="android:color">#FDFEFFFF</item>
+    </style>
+
+    <style name="AltynGlassNavItem">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:foreground">?attr/selectableItemBackgroundBorderless</item>
+    </style>
+
+    <style name="AltynGlassNavIcon">
+        <item name="android:layout_width">27dp</item>
+        <item name="android:layout_height">27dp</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:scaleType">fitCenter</item>
     </style>
 </resources>
 

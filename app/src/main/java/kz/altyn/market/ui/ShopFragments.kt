@@ -39,7 +39,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         view.findViewById<View>(R.id.shortcut_gifts).setOnClickListener { host.openSearch("Подарки") }
         view.findViewById<View>(R.id.shortcut_following).setOnClickListener { host.navigateToTab(R.id.nav_explore) }
         view.findViewById<View>(R.id.shortcut_saved).setOnClickListener {
-            Toast.makeText(requireContext(), "Сохраняйте товары сердцем, чтобы вернуться к ним", Toast.LENGTH_SHORT).show()
+            host.openFavorites()
         }
         view.findViewById<View>(R.id.shortcut_notifications).setOnClickListener {
             Toast.makeText(requireContext(), "Уведомления появятся здесь", Toast.LENGTH_SHORT).show()
@@ -143,7 +143,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(50), dp(50)).apply { marginEnd = dp(12) }
             })
-            val textGroup = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+            val textGroup = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setOnClickListener { (activity as? MainActivity)?.openSearch(brand) }
+            }
             textGroup.addView(TextView(requireContext()).apply {
                 text = brand
                 textSize = 17f
@@ -179,7 +182,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, dp(1))
-                setOnClickListener { (activity as? MainActivity)?.navigateToTab(R.id.nav_explore) }
+                setOnClickListener { (activity as? MainActivity)?.openSearch(brand) }
             }
             footer.addView(TextView(requireContext()).apply {
                 text = "Смотреть магазин"
@@ -214,6 +217,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             }
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(dp(144), dp(144)).apply { marginEnd = dp(11) }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { (activity as? MainActivity)?.openProduct(product.id) }
         }
         val photo = android.widget.ImageView(context).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
@@ -232,7 +238,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 setMargins(dp(9), dp(9), 0, 0)
             }
         })
-        frame.addView(TextView(context).apply {
+        val favorite = TextView(context).apply {
             text = if (product.id in (activity as? MainActivity)?.shopViewModel?.favorites.orEmpty()) "♥" else "♡"
             textSize = 21f
             gravity = android.view.Gravity.CENTER
@@ -244,7 +250,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             layoutParams = FrameLayout.LayoutParams(dp(42), dp(42), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply {
                 setMargins(0, 0, dp(9), dp(9))
             }
-        })
+            setOnClickListener {
+                val host = activity as? MainActivity ?: return@setOnClickListener
+                text = if (host.shopViewModel.toggleFavorite(product)) "♥" else "♡"
+            }
+        }
+        frame.addView(favorite)
         return frame
     }
 
@@ -256,35 +267,76 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 }
 
 class ExploreFragment : Fragment(R.layout.fragment_explore) {
+    private val model: ShopViewModel by activityViewModels()
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val host = activity as? MainActivity ?: return
         CatalogImageLoader.into(view.findViewById(R.id.explore_campaign_photo), R.drawable.altyn_editorial_banner)
         val grid = view.findViewById<GridLayout>(R.id.explore_categories)
         val backgrounds = listOf(R.drawable.bg_category_beauty, R.drawable.bg_category_home, R.drawable.bg_category_style, R.drawable.bg_category_gifts)
-        val photos = listOf(R.drawable.category_beauty, R.drawable.category_home, R.drawable.category_style, R.drawable.category_gifts)
-        ShopData.categories.forEachIndexed { index, (name, emoji, _) ->
+        val categories = listOf(
+            Triple("Подарки", "Подарки", R.drawable.category_gifts),
+            Triple("Красота", "Красота", R.drawable.category_beauty),
+            Triple("Для неё", "Стиль", R.drawable.category_style),
+            Triple("Для него", "Стиль", R.drawable.category_style),
+            Triple("Дом", "Дом", R.drawable.category_home),
+            Triple("Спорт и здоровье", "Спорт", R.drawable.category_style)
+        )
+        categories.forEachIndexed { index, (name, query, photoResource) ->
             val tile = layoutInflater.inflate(R.layout.item_explore_category, grid, false)
             tile.background = ContextCompat.getDrawable(requireContext(), backgrounds[index % backgrounds.size])
             tile.findViewById<TextView>(R.id.explore_category_name).text = name
-            val icon = tile.findViewById<TextView>(R.id.explore_category_emoji).apply {
-                text = emoji
-                visibility = View.VISIBLE
-            }
-            CatalogImageLoader.into(tile.findViewById(R.id.explore_category_photo), photos[index % photos.size]) {
-                icon.visibility = View.GONE
-            }
-            tile.setOnClickListener { host.openSearch(name) }
+            CatalogImageLoader.into(tile.findViewById(R.id.explore_category_photo), photoResource)
+            tile.setOnClickListener { host.openSearch(query) }
             val params = GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED, 1f),
-                GridLayout.spec(GridLayout.UNDEFINED)
+                GridLayout.spec(GridLayout.UNDEFINED),
+                GridLayout.spec(GridLayout.UNDEFINED, 1f)
             ).apply {
                 width = 0
-                height = dp(154)
+                height = dp(178)
                 setMargins(dp(3), dp(3), dp(3), dp(3))
             }
             tile.layoutParams = params
             grid.addView(tile)
         }
+        populateRail(view, R.id.explore_popular, "Популярное", model.products.take(6))
+        populateRail(view, R.id.explore_new, "Новинки", model.products.filter { it.isNew })
+    }
+
+    private fun populateRail(root: View, id: Int, title: String, products: List<ShopProduct>) {
+        val section = root.findViewById<LinearLayout>(id)
+        val heading = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(22), 0, dp(22), 0)
+        }
+        heading.addView(TextView(requireContext()).apply {
+            text = title
+            textSize = 21f
+            setTextColor(color(R.color.altyn_graphite))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        heading.addView(TextView(requireContext()).apply {
+            text = "Все  →"
+            textSize = 13f
+            setTextColor(color(R.color.altyn_forest_green))
+            setOnClickListener { (activity as? MainActivity)?.openSearch(title) }
+        })
+        section.addView(heading)
+        val strip = HorizontalScrollView(requireContext()).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(dp(18), dp(11), dp(18), dp(4))
+        }
+        val cards = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+        products.forEach { product ->
+            val card = layoutInflater.inflate(R.layout.item_product, cards, false)
+            bindProduct(card, product, model)
+            card.setOnClickListener { (activity as? MainActivity)?.openProduct(product.id) }
+            cards.addView(card)
+        }
+        strip.addView(cards)
+        section.addView(strip)
     }
 }
 
@@ -296,6 +348,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         val suggestions = view.findViewById<LinearLayout>(R.id.search_suggestions)
         val results = view.findViewById<LinearLayout>(R.id.search_results)
         val caption = view.findViewById<TextView>(R.id.search_caption)
+        val controls = view.findViewById<LinearLayout>(R.id.search_controls)
+        var minPrice = 0
+        var maxPrice = Int.MAX_VALUE
+        var minRating = 0.0
+        var sortMode = 0
         val terms = listOf(
             "Уютные вещи для дома" to "Дом",
             "Идеи подарков для близких" to "Подарки",
@@ -328,13 +385,23 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             val cleaned = query.trim()
             results.removeAllViews()
             suggestions.visibility = if (cleaned.isEmpty()) View.VISIBLE else View.GONE
+            controls.visibility = if (cleaned.isEmpty()) View.GONE else View.VISIBLE
             if (cleaned.isEmpty()) {
                 caption.text = "Популярные запросы"
                 return
             }
             val matches = model.products.filter {
                 it.name.contains(cleaned, true) || it.brand.contains(cleaned, true) || it.category.contains(cleaned, true)
-            }
+            }.filter { product ->
+                val numericPrice = product.price.replace(Regex("[^0-9]"), "").toIntOrNull() ?: 0
+                numericPrice in minPrice..maxPrice && product.rating >= minRating
+            }.let { list -> when (sortMode) {
+                1 -> list.sortedBy { it.price.replace(Regex("[^0-9]"), "").toIntOrNull() ?: 0 }
+                2 -> list.sortedByDescending { it.price.replace(Regex("[^0-9]"), "").toIntOrNull() ?: 0 }
+                3 -> list.sortedByDescending { it.rating }
+                4 -> list.sortedByDescending { it.isNew }
+                else -> list
+            } }
             caption.text = if (matches.isEmpty()) "Пока ничего не найдено" else "Нашли для вас · ${matches.size}"
             matches.chunked(2).forEach { pair ->
                 val row = LinearLayout(requireContext()).apply {
@@ -354,6 +421,32 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
             override fun afterTextChanged(s: Editable?) = Unit
         })
+        view.findViewById<View>(R.id.search_filter_button).setOnClickListener {
+            val fields = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+            fun field(hint: String, value: String): android.widget.EditText = android.widget.EditText(requireContext()).apply {
+                this.hint = hint; setText(value); inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                fields.addView(this)
+            }
+            val minField = field("Цена от, ₸", if (minPrice == 0) "" else minPrice.toString())
+            val maxField = field("Цена до, ₸", if (maxPrice == Int.MAX_VALUE) "" else maxPrice.toString())
+            val ratingField = field("Рейтинг от (0–5)", if (minRating == 0.0) "" else minRating.toString())
+            androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Фильтры")
+                .setView(fields).setNegativeButton("Отмена", null).setPositiveButton("Применить") { _, _ ->
+                    minPrice = minField.text.toString().toIntOrNull() ?: 0
+                    maxPrice = maxField.text.toString().toIntOrNull() ?: Int.MAX_VALUE
+                    minRating = ratingField.text.toString().toDoubleOrNull()?.coerceIn(0.0, 5.0) ?: 0.0
+                    render(edit.text?.toString().orEmpty())
+                }.show()
+        }
+        view.findViewById<View>(R.id.search_sort_button).setOnClickListener {
+            val options = arrayOf("По релевантности", "Сначала дешевле", "Сначала дороже", "По рейтингу", "Сначала новинки")
+            androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Сортировка")
+                .setSingleChoiceItems(options, sortMode) { dialog, which -> sortMode = which; dialog.dismiss(); render(edit.text?.toString().orEmpty()) }.show()
+        }
+        view.findViewById<View>(R.id.search_reset_button).setOnClickListener {
+            minPrice = 0; maxPrice = Int.MAX_VALUE; minRating = 0.0; sortMode = 0
+            render(edit.text?.toString().orEmpty())
+        }
         view.findViewById<View>(R.id.search_camera).setOnClickListener {
             Toast.makeText(requireContext(), "Поиск по фото скоро появится", Toast.LENGTH_SHORT).show()
         }
@@ -397,6 +490,7 @@ class BagFragment : Fragment(R.layout.fragment_bag) {
             val card = layoutInflater.inflate(R.layout.item_product, items, false)
             bindProduct(card, product, model)
             card.findViewById<MaterialButton>(R.id.product_add).apply {
+                visibility = View.VISIBLE
                 text = "Убрать"
                 setOnClickListener {
                     model.cart.removeAll { it.id == product.id }
@@ -437,7 +531,14 @@ private fun bindProduct(view: View, product: ShopProduct, model: ShopViewModel) 
     }
     view.findViewById<TextView>(R.id.product_brand).text = product.brand
     view.findViewById<TextView>(R.id.product_name).text = product.name
+    view.findViewById<TextView>(R.id.product_rating).text = "★★★★★  ${product.rating}"
     view.findViewById<TextView>(R.id.product_price).text = product.price
+    view.findViewById<TextView>(R.id.product_old_price).apply {
+        text = product.oldPrice.orEmpty()
+        visibility = if (product.oldPrice == null) View.GONE else View.VISIBLE
+        if (product.oldPrice != null) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+    }
+    view.setOnClickListener { (context as? MainActivity)?.openProduct(product.id) }
     view.findViewById<TextView>(R.id.product_badge).text = product.badge
     val favorite = view.findViewById<TextView>(R.id.product_favorite)
     fun updateFavorite() {
@@ -455,7 +556,7 @@ private fun bindProduct(view: View, product: ShopProduct, model: ShopViewModel) 
 }
 
 private fun Fragment.color(id: Int): Int = ContextCompat.getColor(requireContext(), id)
-private fun Fragment.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+internal fun Fragment.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 private fun productImage(category: String): Int = when (category) {
     "Красота" -> R.drawable.category_beauty

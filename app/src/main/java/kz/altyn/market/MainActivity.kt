@@ -3,6 +3,12 @@ package kz.altyn.market
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
@@ -10,18 +16,24 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.commit
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import kz.altyn.market.ui.AuthFragment
 import kz.altyn.market.ui.BagFragment
 import kz.altyn.market.ui.ExploreFragment
 import kz.altyn.market.ui.HomeFragment
 import kz.altyn.market.ui.OnboardingFragment
+import kz.altyn.market.ui.ProductDetailFragment
+import kz.altyn.market.ui.SavedProductsFragment
+import kz.altyn.market.ui.CompareProductsFragment
 import kz.altyn.market.ui.SearchFragment
 import kz.altyn.market.ui.SplashFragment
 import kz.altyn.market.viewmodel.ShopViewModel
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var bottomNavigation: FrameLayout
+    private lateinit var navItems: ViewGroup
+    private lateinit var navSelection: View
+    private lateinit var cartBadge: TextView
+    private var selectedTabId: Int = R.id.nav_home
     private var searchQuery: String = ""
     val shopViewModel: ShopViewModel by viewModels()
     private val preferences by lazy { getSharedPreferences("altyn_preferences", MODE_PRIVATE) }
@@ -31,21 +43,24 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
         bottomNavigation = findViewById(R.id.bottom_navigation)
+        navItems = findViewById(R.id.nav_items)
+        navSelection = findViewById(R.id.nav_selection)
+        cartBadge = findViewById(R.id.nav_bag_badge)
+        listOf(R.id.nav_home, R.id.nav_search, R.id.nav_explore, R.id.nav_bag).forEach { itemId ->
+            findViewById<View>(itemId).setOnClickListener { navigateToTab(itemId) }
+        }
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        bottomNavigation.setOnItemSelectedListener { item ->
-            showTab(item.itemId)
-            true
-        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val current = supportFragmentManager.findFragmentById(R.id.fragment_container)
                 when {
+                    supportFragmentManager.backStackEntryCount > 0 -> supportFragmentManager.popBackStack()
                     current is AuthFragment -> closeAuth()
-                    bottomNavigation.visibility == android.view.View.VISIBLE && bottomNavigation.selectedItemId != R.id.nav_home -> navigateToTab(R.id.nav_home)
+                    bottomNavigation.visibility == android.view.View.VISIBLE && selectedTabId != R.id.nav_home -> navigateToTab(R.id.nav_home)
                     else -> finish()
                 }
             }
@@ -55,7 +70,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showStartup() {
         if (preferences.getBoolean(KEY_ONBOARDING_DONE, false)) {
-            bottomNavigation.selectedItemId = R.id.nav_home
+            navigateToTab(R.id.nav_home)
         } else {
             bottomNavigation.visibility = android.view.View.GONE
             supportFragmentManager.commit { replace(R.id.fragment_container, SplashFragment()) }
@@ -93,16 +108,65 @@ class MainActivity : AppCompatActivity() {
         navigateToTab(R.id.nav_search)
     }
 
-    fun navigateToTab(itemId: Int) {
+    fun openProduct(productId: Int) {
         bottomNavigation.visibility = android.view.View.VISIBLE
-        if (bottomNavigation.selectedItemId == itemId) showTab(itemId)
-        else bottomNavigation.selectedItemId = itemId
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(R.id.fragment_container, ProductDetailFragment.create(productId))
+            addToBackStack("product_detail")
+        }
     }
 
+    fun openFavorites() = openUtilityScreen(SavedProductsFragment(), "favorites")
+
+    fun openCompare() = openUtilityScreen(CompareProductsFragment(), "compare")
+
+    private fun openUtilityScreen(fragment: androidx.fragment.app.Fragment, name: String) {
+        bottomNavigation.visibility = android.view.View.VISIBLE
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(R.id.fragment_container, fragment)
+            addToBackStack(name)
+        }
+    }
+
+    fun navigateToTab(itemId: Int) {
+        bottomNavigation.visibility = android.view.View.VISIBLE
+        supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        selectedTabId = itemId
+        animateNavigationSelection(itemId)
+        showTab(itemId)
+    }
+
+    private fun animateNavigationSelection(itemId: Int) {
+        val ids = listOf(R.id.nav_home, R.id.nav_search, R.id.nav_explore, R.id.nav_bag)
+        val iconIds = listOf(R.id.nav_home_icon, R.id.nav_search_icon, R.id.nav_explore_icon, R.id.nav_bag_icon)
+        val index = ids.indexOf(itemId).takeIf { it >= 0 } ?: return
+        bottomNavigation.post {
+            val item = findViewById<View>(itemId)
+            val target = navItems.left + item.left + (item.width - navSelection.width) / 2f
+            navSelection.animate().cancel()
+            navSelection.scaleX = 0.84f
+            navSelection.scaleY = 0.84f
+            navSelection.animate().translationX(target).scaleX(1f).scaleY(1f)
+                .setDuration(430).setInterpolator(OvershootInterpolator(1.12f)).start()
+            iconIds.forEachIndexed { iconIndex, iconId ->
+                val icon = findViewById<ImageView>(iconId)
+                icon.setColorFilter(if (iconIndex == index) 0xFF111111.toInt() else 0xFF777777.toInt())
+                icon.animate().cancel()
+                if (iconIndex == index) {
+                    icon.scaleX = 0.72f; icon.scaleY = 0.72f
+                    icon.animate().scaleX(1f).scaleY(1f).setDuration(410).setInterpolator(OvershootInterpolator(1.45f)).start()
+                } else icon.animate().scaleX(1f).scaleY(1f).setDuration(190).start()
+            }
+        }
+    }
+
+    private fun dp(value: Int): Float = value * resources.displayMetrics.density
+
     fun refreshCartBadge() {
-        val badge = bottomNavigation.getOrCreateBadge(R.id.nav_bag)
-        badge.number = shopViewModel.cart.size
-        badge.isVisible = shopViewModel.cart.isNotEmpty()
+        cartBadge.text = if (shopViewModel.cart.size > 9) "9+" else shopViewModel.cart.size.toString()
+        cartBadge.visibility = if (shopViewModel.cart.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showTab(itemId: Int) {
@@ -116,13 +180,7 @@ class MainActivity : AppCompatActivity() {
             setReorderingAllowed(true)
             replace(R.id.fragment_container, fragment)
         }
-        val badge = bottomNavigation.getOrCreateBadge(R.id.nav_bag)
-        if (shopViewModel.cart.isEmpty()) {
-            badge.isVisible = false
-        } else {
-            badge.number = shopViewModel.cart.size
-            badge.isVisible = true
-        }
+        refreshCartBadge()
     }
 
     companion object {

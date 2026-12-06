@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="90dp" android:background="@color/altyn_warm_white">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="22dp" android:paddingTop="25dp" android:paddingBottom="24dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Откройте своё" android:textColor="@color/altyn_graphite" android:textSize="31sp" android:textStyle="bold" android:letterSpacing="-0.02" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Свежие идеи, любимые бренды и приятные находки." android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="132dp" android:layout_marginTop="20dp" android:background="@drawable/bg_hero" android:clipToOutline="true">
-      <ImageView android:id="@+id/explore_campaign_photo" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Редакционная подборка Altyn" android:scaleType="centerCrop" />
-      <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#320B1510" />
-      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:paddingHorizontal="20dp" android:text="Подарки с характером\nдля важных моментов  ✨" android:textColor="@android:color/white" android:textSize="21sp" android:textStyle="bold" />
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="96dp" android:background="@color/altyn_warm_white">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="27dp" android:paddingBottom="28dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="22dp" android:text="Explore" android:textColor="@color/altyn_graphite" android:textSize="34sp" android:textStyle="bold" android:letterSpacing="-0.03" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="196dp" android:layout_marginHorizontal="18dp" android:layout_marginTop="19dp" android:background="@drawable/bg_hero" android:clipToOutline="true">
+      <ImageView android:id="@+id/explore_campaign_photo" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Редакционная подборка" android:scaleType="centerCrop" />
+      <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#4A101713" />
+      <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="bottom" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_dark" android:paddingHorizontal="11dp" android:paddingVertical="6dp" android:text="ALTYN EDIT" android:textColor="@android:color/white" android:textSize="12sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="40dp" android:text="Идеи, которые вдохновляют" android:textColor="@android:color/white" android:textSize="23sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Найдено с заботой, выбрано для вас  →" android:textColor="@android:color/white" android:textSize="14sp" />
+      </LinearLayout>
     </FrameLayout>
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:layout_marginBottom="14dp" android:text="Выбирайте настроение" android:textColor="@color/altyn_graphite" android:textSize="20sp" android:textStyle="bold" />
-    <GridLayout android:id="@+id/explore_categories" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="2" android:useDefaultMargins="false" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="22dp" android:layout_marginTop="27dp" android:layout_marginBottom="13dp" android:text="Browse categories" android:textColor="@color/altyn_graphite" android:textSize="23sp" android:textStyle="bold" />
+    <GridLayout android:id="@+id/explore_categories" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="2" android:useDefaultMargins="false" android:paddingHorizontal="16dp" />
+    <LinearLayout android:id="@+id/explore_popular" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="23dp" android:orientation="vertical" />
+    <LinearLayout android:id="@+id/explore_new" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:orientation="vertical" />
   </LinearLayout>
 </ScrollView>
