@@ -26,13 +26,19 @@ class OnboardingFragment : Fragment(R.layout.fragment_onboarding) {
         val host = activity as? MainActivity ?: return
 
         view.findViewById<MaterialButton>(R.id.start_shopping)
-            .setOnClickListener { host.finishOnboarding() }
+            .setOnClickListener {
+                host.finishOnboarding()
+            }
 
         view.findViewById<MaterialButton>(R.id.skip_onboarding)
-            .setOnClickListener { host.finishOnboarding() }
+            .setOnClickListener {
+                host.finishOnboarding()
+            }
 
         view.findViewById<TextView>(R.id.open_login)
-            .setOnClickListener { host.openAuth(AuthFragment.MODE_LOGIN) }
+            .setOnClickListener {
+                host.openAuth(AuthFragment.MODE_LOGIN)
+            }
     }
 }
 
@@ -115,7 +121,9 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
         configure(mode)
 
         view.findViewById<TextView>(R.id.auth_back)
-            .setOnClickListener { host.closeAuth() }
+            .setOnClickListener {
+                host.closeAuth()
+            }
 
         forgot.setOnClickListener {
             configure(MODE_FORGOT)
@@ -135,7 +143,9 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
             val password = passwordEdit.text?.toString().orEmpty()
             val name = nameEdit.text?.toString()?.trim().orEmpty()
 
-            if (email.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            if (email.isBlank() ||
+                !Patterns.EMAIL_ADDRESS.matcher(email).matches()
+            ) {
                 emailEdit.error = "Введите корректную почту"
                 return@setOnClickListener
             }
@@ -155,8 +165,7 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                     authViewModel.register(
                         name = name,
                         email = email,
-                        password = password,
-                        role = "BUYER"
+                        password = password
                     )
                 }
 
@@ -184,10 +193,6 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                             MODE_FORGOT -> "Продолжить"
                             else -> "Войти"
                         }
-                    }
-
-                    state.error?.let {
-                        message.text = it
                     }
 
                     if (!state.error.isNullOrBlank()) {

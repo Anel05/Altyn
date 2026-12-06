@@ -21,8 +21,7 @@ class AuthRepository(
     suspend fun register(
         name: String,
         email: String,
-        password: String,
-        role: String
+        password: String
     ): FirebaseUser {
 
         require(name.isNotBlank()) {
@@ -35,10 +34,6 @@ class AuthRepository(
 
         require(password.length >= 6) {
             "Password must contain at least 6 characters"
-        }
-
-        require(role in listOf("BUYER", "SELLER")) {
-            "Invalid user role"
         }
 
         val normalizedEmail = email.trim()
@@ -59,7 +54,7 @@ class AuthRepository(
             uid = firebaseUser.uid,
             name = name.trim(),
             email = normalizedEmail,
-            role = role
+            role = "BUYER"
         )
 
         try {

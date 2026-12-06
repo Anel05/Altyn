@@ -1,0 +1,344 @@
+import {setGlobalOptions} from "firebase-functions";
+import {onCall, HttpsError} from "firebase-functions/v2/https";
+import {initializeApp} from "firebase-admin/app";
+import {getFirestore} from "firebase-admin/firestore";
+import {logger} from "firebase-functions";
+
+initializeApp();
+
+const db = getFirestore();
+
+setGlobalOptions({
+  maxInstances: 10,
+  region: "me-central2",
+});
+
+interface CartItem {
+  productId: string;
+  quantity: number;
+}
+
+interface ProductData {
+  productId: string;
+  sellerId: string;
+  storeId: string;
+  name: string;
+  price: number;
+  stock: number;
+  images?: string[];
+  isActive: boolean;
+}
+
+interface OrderItem {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  imageUrl: string;
+}
+
+interface PreparedProduct {
+  reference: FirebaseFirestore.DocumentReference;
+  product: ProductData;
+  quantity: number;
+}
+
+export const createOrders = onCall(
+  async (request) => {
+    // 1. Проверяем авторизацию
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "You must be authenticated to create an order."
+      );
+    }
+
+    const buyerId = request.auth.uid;
+    const address = request.data?.address;
+
+    if (typeof address !== "string" || address.trim().length === 0) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Delivery address cannot be empty."
+      );
+    }
+
+    if (address.trim().length > 500) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Delivery address is too long."
+      );
+    }
+
+    const cartReference = db.collection("carts").doc(buyerId);
+
+    try {
+      const result = await db.runTransaction(async (transaction) => {
+        // 2. Получаем корзину текущего пользователя
+        const cartSnapshot = await transaction.get(cartReference);
+
+        if (!cartSnapshot.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Shopping cart not found."
+          );
+        }
+
+        const cartData = cartSnapshot.data();
+
+        if (!cartData || cartData.buyerId !== buyerId) {
+          throw new HttpsError(
+            "permission-denied",
+            "Cart ownership verification failed."
+          );
+        }
+
+        const cartItems = cartData.items as CartItem[];
+
+        if (!Array.isArray(cartItems) || cartItems.length === 0) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Shopping cart is empty."
+          );
+        }
+
+        // 3. Проверяем и объединяем повторяющиеся товары
+        const quantities = new Map<string, number>();
+
+        for (const item of cartItems) {
+          if (
+            !item ||
+            typeof item.productId !== "string" ||
+            item.productId.trim().length === 0 ||
+            !Number.isSafeInteger(item.quantity) ||
+            item.quantity <= 0
+          ) {
+            throw new HttpsError(
+              "invalid-argument",
+              "Invalid cart item."
+            );
+          }
+
+          const newQuantity =
+            (quantities.get(item.productId) ?? 0) + item.quantity;
+
+          if (!Number.isSafeInteger(newQuantity)) {
+            throw new HttpsError(
+              "invalid-argument",
+              "Invalid product quantity."
+            );
+          }
+
+          quantities.set(item.productId, newQuantity);
+        }
+
+        if (quantities.size > 100) {
+          throw new HttpsError(
+            "invalid-argument",
+            "Too many different products in one order."
+          );
+        }
+
+        // 4. Получаем актуальные товары из Firestore
+        const preparedProducts: PreparedProduct[] = [];
+
+        for (const [productId, quantity] of quantities.entries()) {
+          const productReference =
+            db.collection("products").doc(productId);
+
+          const productSnapshot =
+            await transaction.get(productReference);
+
+          if (!productSnapshot.exists) {
+            throw new HttpsError(
+              "not-found",
+              `Product ${productId} not found.`
+            );
+          }
+
+          const product = productSnapshot.data() as ProductData;
+
+          if (
+            product.productId !== productId ||
+            typeof product.sellerId !== "string" ||
+            typeof product.storeId !== "string" ||
+            product.sellerId.length === 0 ||
+            product.storeId !== product.sellerId ||
+            typeof product.name !== "string" ||
+            product.name.trim().length === 0 ||
+            typeof product.price !== "number" ||
+            !Number.isFinite(product.price) ||
+            product.price < 0 ||
+            !Number.isSafeInteger(product.stock) ||
+            product.stock < 0 ||
+            typeof product.isActive !== "boolean"
+          ) {
+            throw new HttpsError(
+              "failed-precondition",
+              `Product ${productId} has invalid data.`
+            );
+          }
+
+          if (!product.isActive) {
+            throw new HttpsError(
+              "failed-precondition",
+              `${product.name} is unavailable.`
+            );
+          }
+
+          if (product.stock < quantity) {
+            throw new HttpsError(
+              "failed-precondition",
+              `Not enough stock for ${product.name}.`
+            );
+          }
+
+          preparedProducts.push({
+            reference: productReference,
+            product,
+            quantity,
+          });
+        }
+
+        // 5. Проверяем существование магазинов и владельцев
+        const sellerIds = [
+          ...new Set(
+            preparedProducts.map((item) => item.product.sellerId)
+          ),
+        ];
+
+        for (const sellerId of sellerIds) {
+          const storeReference =
+            db.collection("stores").doc(sellerId);
+
+          const storeSnapshot =
+            await transaction.get(storeReference);
+
+          if (!storeSnapshot.exists) {
+            throw new HttpsError(
+              "failed-precondition",
+              `Store for seller ${sellerId} does not exist.`
+            );
+          }
+
+          const store = storeSnapshot.data();
+
+          if (
+            !store ||
+            store.ownerId !== sellerId ||
+            store.storeId !== sellerId
+          ) {
+            throw new HttpsError(
+              "permission-denied",
+              "Store ownership verification failed."
+            );
+          }
+        }
+
+        // 6. Разделяем товары по продавцам
+        const productsBySeller = new Map<string, PreparedProduct[]>();
+
+        for (const item of preparedProducts) {
+          const sellerId = item.product.sellerId;
+
+          const sellerItems = productsBySeller.get(sellerId) ?? [];
+
+          sellerItems.push(item);
+
+          productsBySeller.set(sellerId, sellerItems);
+        }
+
+        // 7. Формируем отдельные заказы для каждого продавца
+        const createdOrders = [];
+
+        for (const [sellerId, sellerProducts] of productsBySeller) {
+          const orderItems: OrderItem[] = sellerProducts.map(
+            ({product, quantity}) => ({
+              productId: product.productId,
+              name: product.name,
+              price: product.price,
+              quantity,
+              imageUrl: product.images?.[0] ?? "",
+            })
+          );
+
+          const total = orderItems.reduce(
+            (sum, item) => sum + item.price * item.quantity,
+            0
+          );
+
+          if (!Number.isFinite(total)) {
+            throw new HttpsError(
+              "failed-precondition",
+              "Invalid order total."
+            );
+          }
+
+          const orderReference = db.collection("orders").doc();
+
+          const order = {
+            orderId: orderReference.id,
+            buyerId,
+            sellerId,
+            items: orderItems,
+            total,
+            address: address.trim(),
+            status: "PENDING",
+            createdAt: Date.now(),
+          };
+
+          createdOrders.push({
+            reference: orderReference,
+            data: order,
+          });
+        }
+
+        // 8. Списываем остатки товаров
+        for (const item of preparedProducts) {
+          transaction.update(item.reference, {
+            stock: item.product.stock - item.quantity,
+          });
+        }
+
+        // 9. Сохраняем все заказы
+        for (const order of createdOrders) {
+          transaction.set(order.reference, order.data);
+        }
+
+        // 10. Очищаем корзину
+        transaction.set(cartReference, {
+          buyerId,
+          items: [],
+          updatedAt: Date.now(),
+        });
+
+        // 11. Возвращаем результат Android-приложению
+        return {
+          orders: createdOrders.map((order) => order.data),
+          totalOrders: createdOrders.length,
+        };
+      });
+
+      logger.info("Orders created successfully", {
+        buyerId,
+        totalOrders: result.totalOrders,
+      });
+
+      return result;
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      logger.error("Failed to create orders", {
+        buyerId,
+        error,
+      });
+
+      throw new HttpsError(
+        "internal",
+        "Failed to create orders. Please try again."
+      );
+    }
+  }
+);

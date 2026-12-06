@@ -1,5 +1,6 @@
 package kz.altyn.market.data
 
+
 data class ShopProduct(
     val id: Int,
     val brand: String,
@@ -8,8 +9,11 @@ data class ShopProduct(
     val emoji: String,
     val category: String,
     val badge: String,
-    val palette: Int
+    val palette: Int,
+    val firestoreId: String = "",
+    val imageUrl: String? = null
 )
+
 
 object ShopData {
     val categories = listOf(

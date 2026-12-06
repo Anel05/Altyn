@@ -27,12 +27,10 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState
 
-    // Регистрация
     fun register(
         name: String,
         email: String,
-        password: String,
-        role: String
+        password: String
     ) {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
@@ -41,8 +39,7 @@ class AuthViewModel(
                 val firebaseUser = repository.register(
                     name,
                     email,
-                    password,
-                    role
+                    password
                 )
 
                 val user = userRepository.getUserProfile(
@@ -68,7 +65,6 @@ class AuthViewModel(
         }
     }
 
-    // Вход
     fun login(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
@@ -99,7 +95,6 @@ class AuthViewModel(
         }
     }
 
-    // Восстановление сессии
     fun checkSession() {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
@@ -141,7 +136,6 @@ class AuthViewModel(
         }
     }
 
-    // Восстановление пароля
     fun resetPassword(email: String) {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
@@ -165,7 +159,6 @@ class AuthViewModel(
         }
     }
 
-    // Выход
     fun logout() {
         repository.logout()
 
@@ -174,7 +167,6 @@ class AuthViewModel(
         )
     }
 
-    // Очистка сообщений
     fun resetState() {
         _uiState.value = AuthUiState()
     }

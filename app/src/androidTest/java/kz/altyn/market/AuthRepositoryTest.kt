@@ -21,13 +21,11 @@ class AuthRepositoryTest {
         val email = "altyn.test.${System.currentTimeMillis()}@gmail.com"
         val password = "AltynTest123!"
         val name = "Altyn Test"
-        val role = "BUYER"
 
         val firebaseUser = authRepository.register(
             name = name,
             email = email,
-            password = password,
-            role = role
+            password = password
         )
 
         assertNotNull(firebaseUser)
@@ -39,7 +37,7 @@ class AuthRepositoryTest {
         assertEquals(firebaseUser.uid, profile?.uid)
         assertEquals(name, profile?.name)
         assertEquals(email, profile?.email)
-        assertEquals(role, profile?.role)
+        assertEquals("BUYER", profile?.role)
 
         authRepository.logout()
     }
@@ -48,25 +46,20 @@ class AuthRepositoryTest {
     fun loginAndLogout_workCorrectly() = runBlocking {
         val authRepository = AuthRepository()
 
-        // Создаём отдельного тестового пользователя
         val email = "altyn.login.${System.currentTimeMillis()}@gmail.com"
         val password = "AltynTest123!"
 
         authRepository.register(
             name = "Login Test",
             email = email,
-            password = password,
-            role = "BUYER"
+            password = password
         )
 
-        // Проверяем, что после регистрации пользователь авторизован
         assertEquals(true, authRepository.isLoggedIn())
 
-        // Выходим
         authRepository.logout()
         assertEquals(false, authRepository.isLoggedIn())
 
-        // Повторно входим
         val firebaseUser = authRepository.login(
             email = email,
             password = password
@@ -76,7 +69,6 @@ class AuthRepositoryTest {
         assertEquals(email, firebaseUser.email)
         assertEquals(true, authRepository.isLoggedIn())
 
-        // Повторно выходим
         authRepository.logout()
         assertEquals(false, authRepository.isLoggedIn())
     }
@@ -89,26 +81,21 @@ class AuthRepositoryTest {
         val email = "altyn.session.${System.currentTimeMillis()}@gmail.com"
         val password = "AltynTest123!"
 
-        // Регистрируем пользователя
         val firebaseUser = authRepository.register(
             name = "Session Test",
             email = email,
-            password = password,
-            role = "BUYER"
+            password = password
         )
 
         val uid = firebaseUser.uid
 
-        // Создаём новый AuthViewModel
         val viewModel = AuthViewModel(
             repository = authRepository,
             userRepository = userRepository
         )
 
-        // Проверяем сохранённую сессию
         viewModel.checkSession()
 
-        // Ждём завершения асинхронной операции
         kotlinx.coroutines.delay(3000)
 
         val state = viewModel.uiState.value
@@ -131,8 +118,7 @@ class AuthRepositoryTest {
         authRepository.register(
             name = "Reset Test",
             email = email,
-            password = password,
-            role = "BUYER"
+            password = password
         )
 
         authRepository.resetPassword(email)
@@ -148,8 +134,7 @@ class AuthRepositoryTest {
             authRepository.register(
                 name = "Test",
                 email = "invalid.test@example.com",
-                password = "123",
-                role = "BUYER"
+                password = "123"
             )
 
             throw AssertionError("Registration should have failed")
@@ -187,8 +172,7 @@ class AuthRepositoryTest {
         authRepository.register(
             name = "First User",
             email = email,
-            password = password,
-            role = "BUYER"
+            password = password
         )
 
         authRepository.logout()
@@ -197,8 +181,7 @@ class AuthRepositoryTest {
             authRepository.register(
                 name = "Second User",
                 email = email,
-                password = password,
-                role = "BUYER"
+                password = password
             )
 
             throw AssertionError("Duplicate registration should fail")
@@ -219,8 +202,7 @@ class AuthRepositoryTest {
         authRepository.register(
             name = "Wrong Password Test",
             email = email,
-            password = correctPassword,
-            role = "BUYER"
+            password = correctPassword
         )
 
         authRepository.logout()
@@ -240,7 +222,7 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun register_savesSellerRole() = runBlocking {
+    fun register_alwaysSavesBuyerRole() = runBlocking {
         val authRepository = AuthRepository()
         val userRepository = UserRepository()
 
@@ -249,17 +231,15 @@ class AuthRepositoryTest {
         val firebaseUser = authRepository.register(
             name = "Seller Test",
             email = email,
-            password = "AltynTest123!",
-            role = "SELLER"
+            password = "AltynTest123!"
         )
 
         val profile = userRepository.getUserProfile(firebaseUser.uid)
 
         assertNotNull(profile)
-        assertEquals("SELLER", profile?.role)
+        assertEquals("BUYER", profile?.role)
         assertEquals("Seller Test", profile?.name)
 
         authRepository.logout()
     }
-
 }

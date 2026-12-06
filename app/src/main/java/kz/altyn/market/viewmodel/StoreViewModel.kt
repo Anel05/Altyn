@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kz.altyn.market.data.model.Store
 import kz.altyn.market.data.repository.StoreRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class StoreUiState(
@@ -23,7 +23,6 @@ class StoreViewModel(
     private val _uiState = MutableStateFlow(StoreUiState())
     val uiState: StateFlow<StoreUiState> = _uiState
 
-    // Загрузка магазина продавца
     fun loadStore(ownerId: String) {
         viewModelScope.launch {
             _uiState.value = StoreUiState(isLoading = true)
@@ -42,7 +41,6 @@ class StoreViewModel(
         }
     }
 
-    // Создание магазина
     fun createStore(store: Store) {
         viewModelScope.launch {
             _uiState.value = StoreUiState(isLoading = true)
@@ -65,19 +63,18 @@ class StoreViewModel(
         }
     }
 
-    // Обновление магазина
     fun updateStore(store: Store) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
-                error = null
+                error = null,
+                isSuccess = false
             )
 
             try {
                 repository.updateStore(store)
 
                 _uiState.value = StoreUiState(
-                    isLoading = false,
                     store = store,
                     isSuccess = true
                 )
@@ -99,7 +96,8 @@ class StoreViewModel(
     ) {
         _uiState.value = _uiState.value.copy(
             isLoading = false,
-            error = exception.localizedMessage ?: defaultMessage
+            error = exception.localizedMessage ?: defaultMessage,
+            isSuccess = false
         )
     }
 }

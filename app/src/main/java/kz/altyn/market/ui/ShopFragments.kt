@@ -28,14 +28,35 @@ import kz.altyn.market.R
 import kz.altyn.market.data.ShopData
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.viewmodel.ShopViewModel
+import com.google.firebase.auth.FirebaseAuth
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment(R.layout.fragment_home) {
     private val model: ShopViewModel by activityViewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val host = activity as? MainActivity ?: return
-        view.findViewById<MaterialButton>(R.id.profile_button).setOnClickListener { host.openAuth() }
-        view.findViewById<View>(R.id.shortcut_profile).setOnClickListener { host.openAuth() }
+
+        view.findViewById<MaterialButton>(R.id.profile_button)
+            .setOnClickListener {
+                if (FirebaseAuth.getInstance().currentUser != null) {
+                    host.openProfile()
+                } else {
+                    host.openAuth()
+                }
+            }
+
+        view.findViewById<View>(R.id.shortcut_profile)
+            .setOnClickListener {
+                if (FirebaseAuth.getInstance().currentUser != null) {
+                    host.openProfile()
+                } else {
+                    host.openAuth()
+                }
+            }
         view.findViewById<View>(R.id.shortcut_gifts).setOnClickListener { host.openSearch("Подарки") }
         view.findViewById<View>(R.id.shortcut_following).setOnClickListener { host.navigateToTab(R.id.nav_explore) }
         view.findViewById<View>(R.id.shortcut_saved).setOnClickListener {
@@ -48,10 +69,26 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         view.findViewById<View>(R.id.open_all_categories).setOnClickListener { host.navigateToTab(R.id.nav_explore) }
         CatalogImageLoader.into(view.findViewById(R.id.home_campaign_photo), R.drawable.altyn_editorial_banner)
         populateHomeCategories(view, host)
-        populateStoreCollections(view, model)
-        populateSection(view, R.id.section_popular, "Популярное", model.products.take(4))
-        populateSection(view, R.id.section_recommended, "Для вас", model.products.drop(2).take(4))
-        populateSection(view, R.id.section_new, "Новинки", model.products.reversed().take(4))
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                model.productsFlow.collect { products ->
+                    renderHomeProducts(view, products)
+                }
+            }
+        }
+    }
+
+    private fun renderHomeProducts(root: View, products: List<ShopProduct>) {
+        root.findViewById<LinearLayout>(R.id.store_collections).removeAllViews()
+        root.findViewById<LinearLayout>(R.id.section_popular).removeAllViews()
+        root.findViewById<LinearLayout>(R.id.section_recommended).removeAllViews()
+        root.findViewById<LinearLayout>(R.id.section_new).removeAllViews()
+
+        populateStoreCollections(root, model)
+        populateSection(root, R.id.section_popular, "Популярное", products.take(4))
+        populateSection(root, R.id.section_recommended, "Для вас", products.drop(2).take(4))
+        populateSection(root, R.id.section_new, "Новинки", products.reversed().take(4))
     }
 
     private fun populateHomeCategories(root: View, host: MainActivity) {
@@ -219,7 +256,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             contentDescription = product.name
         }
-        CatalogImageLoader.into(photo, productImage(product.category))
+        if (product.imageUrl.isNullOrBlank()) {
+            CatalogImageLoader.into(photo, productImage(product.category))
+        } else {
+            ProductImageLoader.load(photo, product.imageUrl)
+        }
         frame.addView(photo, FrameLayout.LayoutParams(-1, -1))
         frame.addView(TextView(context).apply {
             text = product.price
@@ -370,6 +411,14 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             edit.setText(initialQuery)
             edit.setSelection(initialQuery.length)
         }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                model.productsFlow.collect {
+                    render(edit.text?.toString().orEmpty())
+                }
+            }
+        }
     }
 
     companion object {
@@ -431,9 +480,16 @@ private fun bindProduct(view: View, product: ShopProduct, model: ShopViewModel) 
         GradientDrawable.Orientation.TL_BR, backgrounds[product.palette % backgrounds.size]
     ).apply { cornerRadius = context.resources.displayMetrics.density * 16 }
     view.findViewById<TextView>(R.id.product_emoji).text = product.emoji
-    val productIcon = view.findViewById<TextView>(R.id.product_emoji).apply { visibility = View.VISIBLE }
-    CatalogImageLoader.into(view.findViewById(R.id.product_photo), productImage(product.category)) {
-        productIcon.visibility = View.GONE
+    val productIcon = view.findViewById<TextView>(R.id.product_emoji).apply {
+        visibility = if (product.imageUrl.isNullOrBlank()) View.VISIBLE else View.GONE
+    }
+    val productPhoto = view.findViewById<android.widget.ImageView>(R.id.product_photo)
+    if (product.imageUrl.isNullOrBlank()) {
+        CatalogImageLoader.into(productPhoto, productImage(product.category)) {
+            productIcon.visibility = View.GONE
+        }
+    } else {
+        ProductImageLoader.load(productPhoto, product.imageUrl)
     }
     view.findViewById<TextView>(R.id.product_brand).text = product.brand
     view.findViewById<TextView>(R.id.product_name).text = product.name
@@ -462,4 +518,6 @@ private fun productImage(category: String): Int = when (category) {
     "Дом", "Еда", "Для детей" -> R.drawable.category_home
     "Стиль", "Украшения", "Спорт" -> R.drawable.category_style
     else -> R.drawable.category_gifts
+
+
 }
