@@ -10,4 +10,7 @@
     <color name="altyn_on_forest">#FFFFFF</color>
     <color name="altyn_field_hint">#6B716D</color>
     <color name="altyn_field_stroke">#B8B2A8</color>
+    <color name="altyn_warning">#A05252</color>
+    <color name="altyn_warning_surface">#F5E8E5</color>
+    <color name="altyn_low_stock">#B7791F</color>
 </resources>

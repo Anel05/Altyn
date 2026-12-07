@@ -52,7 +52,8 @@ class MainActivity : AppCompatActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -170,8 +171,13 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Float = value * resources.displayMetrics.density
 
     fun refreshCartBadge() {
-        cartBadge.text = if (shopViewModel.cart.size > 9) "9+" else shopViewModel.cart.size.toString()
-        cartBadge.visibility = if (shopViewModel.cart.isEmpty()) View.GONE else View.VISIBLE
+        val itemCount = shopViewModel.getCartItemCount()
+        cartBadge.text = if (itemCount > 9) "9+" else itemCount.toString()
+        cartBadge.visibility = if (itemCount == 0) View.GONE else View.VISIBLE
+    }
+
+    fun setBottomNavigationForIme(visible: Boolean) {
+        bottomNavigation.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     private fun showTab(itemId: Int) {

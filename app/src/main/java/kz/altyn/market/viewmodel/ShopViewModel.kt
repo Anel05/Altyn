@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kz.altyn.market.data.ShopData
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.data.repository.ProductRepository
+import kz.altyn.market.data.repository.StoreRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import java.util.Locale
 class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ProductRepository()
+    private val storeRepository = StoreRepository()
 
     private val preferences = application.getSharedPreferences(
         "altyn_shopping",
@@ -36,6 +38,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     val error: StateFlow<String?> = _error
 
     val cart = mutableListOf<ShopProduct>()
+    private val cartQuantities = mutableMapOf<String, Int>()
 
     val favorites = mutableSetOf<Int>()
     val compared = mutableSetOf<Int>()
@@ -66,28 +69,34 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 val firestoreProducts = repository.getActiveProducts()
+                val stores = firestoreProducts.map { it.storeId }.filter(String::isNotBlank).distinct().associateWith { id ->
+                    runCatching { storeRepository.getPublicStoreById(id) }.getOrNull()
+                }
 
                 val remoteProducts = firestoreProducts.map { product ->
                     ShopProduct(
                         id = product.productId.hashCode(),
-                        brand = "МАГАЗИН",
+                        brand = stores[product.storeId]?.name.orEmpty().ifBlank { "Магазин" },
                         name = product.name,
                         price = formatPrice(product.price),
-                        emoji = categoryEmoji(product.categoryId),
-                        category = product.categoryId,
+                        emoji = categoryEmoji(categoryLabel(product.categoryId)),
+                        category = categoryLabel(product.categoryId),
                         badge = if (product.oldPrice != null) "СКИДКА" else "",
                         palette = (product.categoryId.hashCode() and Int.MAX_VALUE) % 6,
                         firestoreId = product.productId,
                         imageUrl = product.images.firstOrNull(),
+                        imageUrls = product.images,
+                        storeId = product.storeId,
+                        storeLogoUrl = stores[product.storeId]?.logoUrl.orEmpty(),
                         rating = product.rating.takeIf { it > 0.0 } ?: 4.7,
                         oldPrice = product.oldPrice?.let(::formatPrice),
                         description = product.description,
-                        seller = "МАГАЗИН",
+                        seller = stores[product.storeId]?.name.orEmpty().ifBlank { "Магазин" },
                         stock = product.stock
                     )
                 }
                 // Демокаталог frontend остаётся доступным рядом с реальными товарами Firestore.
-                _products.value = (ShopData.products + remoteProducts).distinctBy {
+                _products.value = (remoteProducts + ShopData.products).distinctBy {
                     if (it.firestoreId.isBlank()) "local:${it.id}" else "firestore:${it.firestoreId}"
                 }
                 restoreCart()
@@ -108,23 +117,24 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Корзина
-    fun addToCart(product: ShopProduct) {
-        val alreadyAdded = cart.any {
-            if (product.firestoreId.isNotBlank()) {
-                it.firestoreId == product.firestoreId
-            } else {
-                it.id == product.id
-            }
-        }
-
-        if (!alreadyAdded) {
-            cart.add(product)
-        }
+    fun addToCart(product: ShopProduct, quantity: Int = 1): Boolean {
+        if (quantity <= 0 || product.stock <= 0) return false
+        val key = cartKey(product)
+        val current = cartQuantities[key] ?: if (isInCart(product)) 1 else 0
+        if (current + quantity > product.stock) return false
+        if (!isInCart(product)) cart.add(product)
+        cartQuantities[key] = current + quantity
         saveCart()
+        return true
     }
+
+    fun isInCart(product: ShopProduct): Boolean = cart.any { cartKey(it) == cartKey(product) }
+    fun getCartQuantity(product: ShopProduct): Int = cartQuantities[cartKey(product)] ?: 0
+    fun getCartItemCount(): Int = cart.sumOf { getCartQuantity(it) }
 
     fun removeFromCart(product: ShopProduct) {
         cart.removeAll { cartKey(it) == cartKey(product) }
+        cartQuantities.remove(cartKey(product))
         saveCart()
     }
 
@@ -133,12 +143,23 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun restoreCart() {
         val savedKeys = preferences.getStringSet("cart", emptySet()).orEmpty()
+        val savedQuantities = preferences.getStringSet("cart_quantities", emptySet()).orEmpty()
+            .mapNotNull { entry -> entry.substringBefore('=').takeIf(String::isNotBlank)?.let { it to entry.substringAfter('=').toIntOrNull() } }
+            .filter { it.second != null }.associate { it.first to it.second!! }
         cart.clear()
         cart.addAll(_products.value.filter { cartKey(it) in savedKeys })
+        cartQuantities.clear()
+        cart.forEach { product ->
+            val quantity = savedQuantities[cartKey(product)] ?: 1
+            cartQuantities[cartKey(product)] = quantity.coerceIn(1, product.stock.coerceAtLeast(1))
+        }
     }
 
     private fun saveCart() {
-        preferences.edit().putStringSet("cart", cart.map(::cartKey).toSet()).apply()
+        preferences.edit()
+            .putStringSet("cart", cart.map(::cartKey).toSet())
+            .putStringSet("cart_quantities", cart.map { "${cartKey(it)}=${cartQuantities[cartKey(it)] ?: 1}" }.toSet())
+            .apply()
     }
 
     // Избранное
@@ -188,6 +209,19 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
             .replace(',', ' ')
     }
 
+    private fun categoryLabel(category: String): String {
+        return when (category.trim().lowercase(Locale.ROOT)) {
+            "cosmetics", "cosmetic", "beauty", "косметика", "красота", "бьюти" -> "Красота"
+            "home", "household" -> "Дом"
+            "style", "fashion", "clothing" -> "Стиль"
+            "gift", "gifts" -> "Подарки"
+            "jewelry", "jewellery", "accessories" -> "Украшения"
+            "kids", "children" -> "Для детей"
+            "sport", "sports" -> "Спорт"
+            "food" -> "Еда"
+            else -> category.trim()
+        }
+    }
     private fun categoryEmoji(category: String): String {
         return when (category) {
             "Красота" -> "✿"

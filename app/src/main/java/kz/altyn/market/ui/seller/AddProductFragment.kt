@@ -13,26 +13,34 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import kz.altyn.market.R
 import kz.altyn.market.data.model.Product
 import kz.altyn.market.data.remote.CloudinaryUploader
+import kz.altyn.market.data.ShopData
+import android.widget.ArrayAdapter
+import androidx.fragment.app.activityViewModels
+import kz.altyn.market.viewmodel.ShopViewModel
 import kz.altyn.market.viewmodel.ProductViewModel
 
 class AddProductFragment : Fragment(R.layout.fragment_add_product) {
 
     private val productViewModel: ProductViewModel by viewModels()
+    private val shopViewModel: ShopViewModel by activityViewModels()
 
-    private var selectedImageUri: Uri? = null
+    private var selectedImageUris: List<Uri> = emptyList()
 
     private val imagePicker =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) {
-                selectedImageUri = uri
+        registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            if (uris.isNotEmpty()) {
+                selectedImageUris = uris
                 view?.findViewById<ImageView>(
                     R.id.product_image_preview
-                )?.setImageURI(uri)
+                )?.setImageURI(uris.first())
+                view?.findViewById<MaterialButton>(R.id.select_product_image_button)?.text =
+                    "Выбрано фото: ${uris.size}"
             }
         }
 
@@ -52,7 +60,11 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
             view.findViewById<TextInputEditText>(R.id.product_stock_input)
 
         val categoryInput =
-            view.findViewById<TextInputEditText>(R.id.product_category_input)
+            view.findViewById<MaterialAutoCompleteTextView>(R.id.product_category_input)
+
+        val availableCategories = ShopData.categories.map { it.first }
+        categoryInput.setAdapter(ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, availableCategories))
+        categoryInput.setOnClickListener { categoryInput.showDropDown() }
 
         val saveButton =
             view.findViewById<MaterialButton>(R.id.save_product_button)
@@ -120,13 +132,9 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
 
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val imageUrls = selectedImageUri?.let { uri ->
-                        val uploadedUrl = CloudinaryUploader.uploadImage(
-                            requireContext(),
-                            uri
-                        )
-                        listOf(uploadedUrl)
-                    } ?: emptyList()
+                    val imageUrls = selectedImageUris.map { uri ->
+                        CloudinaryUploader.uploadImage(requireContext(), uri)
+                    }
 
                     productViewModel.addProduct(
                         Product(
@@ -161,6 +169,7 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                     selectImageButton.isEnabled = !state.isLoading
 
                     if (state.isSuccess) {
+                        shopViewModel.loadProducts()
                         Toast.makeText(
                             requireContext(),
                             "Товар успешно добавлен",

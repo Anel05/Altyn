@@ -14,6 +14,9 @@ data class ShopProduct(
     // Firebase / Firestore
     val firestoreId: String = "",
     val imageUrl: String? = null,
+    val imageUrls: List<String> = emptyList(),
+    val storeId: String = "",
+    val storeLogoUrl: String = "",
 
     // Расширенные данные товара
     val rating: Double = 4.7,

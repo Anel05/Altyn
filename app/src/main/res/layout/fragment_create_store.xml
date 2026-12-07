@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF7F2"
+    android:background="@color/altyn_warm_white"
     android:fillViewport="true">
 
     <LinearLayout
@@ -19,14 +19,14 @@
             android:layout_height="48dp"
             android:text="← Назад"
             android:textAllCaps="false"
-            android:textColor="#1F4D3A" />
+            android:textColor="@color/altyn_forest_green" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:text="Откройте свой магазин"
-            android:textColor="#263D30"
+            android:textColor="@color/altyn_graphite"
             android:textSize="27sp"
             android:textStyle="bold" />
 
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Расскажите покупателям о своём бренде и начните продавать на Altyn."
-            android:textColor="#77776F"
+            android:textColor="@color/altyn_field_hint"
             android:textSize="15sp" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -86,10 +86,10 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="28dp"
-            android:backgroundTint="#1F4D3A"
+            android:backgroundTint="@color/altyn_forest_green"
             android:text="Создать магазин"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/altyn_on_forest"
             android:textSize="16sp"
             app:cornerRadius="14dp" />
 

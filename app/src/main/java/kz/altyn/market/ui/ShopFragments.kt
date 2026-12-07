@@ -33,6 +33,42 @@ import kz.altyn.market.data.ShopData
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.viewmodel.ShopViewModel
 
+private fun normalizeSearchText(value: String): String =
+    value.lowercase(java.util.Locale.ROOT)
+        .replace('ё', 'е')
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
+
+private fun searchStem(token: String): String {
+    val endings = listOf(
+        "иями", "ями", "ами", "ого", "ему", "ому", "ыми", "ими",
+        "его", "ей", "ий", "ый", "ой", "ая", "яя", "ое", "ее",
+        "ые", "ие", "ам", "ям", "ах", "ях", "ов", "ев", "ом", "ем",
+        "ую", "юю", "а", "я", "ы", "и", "е", "у", "ю"
+    )
+    val ending = endings.firstOrNull { token.length - it.length >= 3 && token.endsWith(it) }
+    return if (ending == null) token else token.dropLast(ending.length)
+}
+
+private fun productMatchesSearch(product: ShopProduct, query: String): Boolean {
+    val queryTokens = normalizeSearchText(query).split(' ').filter(String::isNotBlank)
+    if (queryTokens.isEmpty()) return true
+
+    val searchableText = normalizeSearchText(
+        listOf(product.name, product.brand, product.category).joinToString(" ")
+    )
+    val productTokens = searchableText.split(' ').filter(String::isNotBlank)
+    return queryTokens.all { queryToken ->
+        val queryStem = searchStem(queryToken)
+        productTokens.any { productToken ->
+            val productStem = searchStem(productToken)
+            productToken.contains(queryToken) ||
+                productStem == queryStem ||
+                (minOf(productStem.length, queryStem.length) >= 3 &&
+                    (productStem.startsWith(queryStem) || queryStem.startsWith(productStem)))
+        }
+    }
+}
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private val model: ShopViewModel by activityViewModels()
@@ -157,7 +193,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val row = root.findViewById<LinearLayout>(R.id.home_categories)
         row.removeAllViews()
 
-        ShopData.categories.take(6).forEach { (name, emoji, color) ->
+        ShopData.categories.take(6).forEach { (name, emoji, _) ->
             val item = layoutInflater.inflate(
                 R.layout.item_category,
                 row,
@@ -166,10 +202,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
             item.findViewById<TextView>(R.id.category_emoji).apply {
                 text = emoji
+                setTextColor(color(R.color.altyn_sage_green))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(22).toFloat()
-                    setColor(Color.parseColor(color))
+                    setColor(ContextCompat.getColor(requireContext(), R.color.altyn_card_white))
+                    setStroke(dp(1), ContextCompat.getColor(requireContext(), R.color.altyn_card_border))
                 }
             }
 
@@ -253,13 +291,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 "SÄULE BEAUTY",
                 "4.8 ★  ·  Алматы",
                 products.filter { it.category == "Красота" }
-            ) to Color.rgb(211, 183, 174),
+            ) to color(R.color.altyn_card_white),
 
             Triple(
                 "ARU HOME",
                 "4.9 ★  ·  Астана",
                 products.filter { it.category == "Дом" }
-            ) to Color.WHITE,
+            ) to color(R.color.altyn_card_white),
 
             Triple(
                 "TAMYR STUDIO",
@@ -268,7 +306,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     it.category == "Подарки" ||
                             it.category == "Украшения"
                 }
-            ) to Color.rgb(241, 230, 194)
+            ) to color(R.color.altyn_card_white)
         )
 
         collections.forEach { (details, backgroundColor) ->
@@ -420,7 +458,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         val frame = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
+            setColor(color(R.color.altyn_card_white))
                 cornerRadius = dp(23).toFloat()
             }
 
@@ -722,6 +760,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         val controls = view.findViewById<LinearLayout>(
             R.id.search_controls
         )
+        val searchTitle = view.findViewById<TextView>(R.id.search_title)
+        val historyIcon = view.findViewById<View>(R.id.search_history)
+        var keyboardVisible = false
 
         var minPrice = 0
         var maxPrice = Int.MAX_VALUE
@@ -782,22 +823,31 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             results.removeAllViews()
 
             suggestions.visibility =
-                if (cleaned.isEmpty()) View.VISIBLE else View.GONE
+                if (cleaned.isEmpty() && !keyboardVisible) View.VISIBLE else View.GONE
 
             controls.visibility =
                 if (cleaned.isEmpty()) View.GONE else View.VISIBLE
+            searchTitle.text = when {
+                keyboardVisible -> if (cleaned.isEmpty()) "Что ищете?" else "Результаты поиска"
+                cleaned.isEmpty() -> "Что вы\nищете?"
+                else -> "Результаты поиска"
+            }
+            searchTitle.textSize = if (cleaned.isEmpty() && !keyboardVisible) 34f else 23f
+            searchTitle.maxLines = if (keyboardVisible) 1 else 2
+            historyIcon.visibility = if (cleaned.isEmpty() && !keyboardVisible) View.VISIBLE else View.GONE
+            caption.visibility = if (keyboardVisible && cleaned.isEmpty()) View.GONE else View.VISIBLE
 
             if (cleaned.isEmpty()) {
-                caption.text = "Популярные запросы"
+                caption.text = when {
+                    model.isLoading.value -> "Загружаем каталог…"
+                    model.error.value != null -> "Не удалось загрузить каталог. Проверьте соединение."
+                    else -> "Популярные запросы"
+                }
                 return
             }
 
             val matches = model.products
-                .filter {
-                    it.name.contains(cleaned, true) ||
-                            it.brand.contains(cleaned, true) ||
-                            it.category.contains(cleaned, true)
-                }
+                .filter { productMatchesSearch(it, cleaned) }
                 .filter { product ->
                     val numericPrice = product.price
                         .replace(Regex("[^0-9]"), "")
@@ -834,30 +884,30 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     }
                 }
 
-            caption.text = if (matches.isEmpty()) {
-                "Пока ничего не найдено"
-            } else {
-                "Нашли для вас · ${matches.size}"
+            caption.text = when {
+                matches.isNotEmpty() -> "Нашли для вас · ${matches.size}"
+                model.isLoading.value -> "Ищем в каталоге…"
+                model.error.value != null -> "Не удалось загрузить каталог. Проверьте соединение."
+                else -> "Пока ничего не найдено"
             }
 
-            matches.chunked(2).forEach { pair ->
-                val row = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, dp(5), 0, dp(5))
+            matches.forEach { product ->
+                val card = layoutInflater.inflate(
+                    R.layout.item_product,
+                    results,
+                    false
+                )
+                card.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(395)
+                ).apply {
+                    topMargin = dp(5)
+                    bottomMargin = dp(10)
                 }
-
-                pair.forEach { product ->
-                    val card = layoutInflater.inflate(
-                        R.layout.item_product,
-                        row,
-                        false
-                    )
-
-                    bindProduct(card, product, model)
-                    row.addView(card)
-                }
-
-                results.addView(row)
+                val art = card.findViewById<FrameLayout>(R.id.product_art)
+                art.layoutParams = art.layoutParams.apply { height = dp(210) }
+                bindProduct(card, product, model)
+                results.addView(card)
             }
         }
 
@@ -880,6 +930,18 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
             override fun afterTextChanged(s: Editable?) = Unit
         })
+
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val imeVisible = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            if (keyboardVisible != imeVisible) {
+                keyboardVisible = imeVisible
+                render(edit.text?.toString().orEmpty())
+                view.findViewById<View>(R.id.search_bar).requestLayout()
+            }
+            (activity as? MainActivity)?.setBottomNavigationForIme(!imeVisible)
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(view)
 
         view.findViewById<View>(R.id.search_filter_button)
             .setOnClickListener {
@@ -981,28 +1043,37 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 ).show()
             }
 
-        view.findViewById<View>(R.id.search_history)
-            .setOnClickListener {
-                Toast.makeText(
-                    requireContext(),
-                    "История поиска пока пуста",
-                    Toast.LENGTH_SHORT
-                ).show()
+        val historyPrefs = requireContext().getSharedPreferences("altyn_search_history", android.content.Context.MODE_PRIVATE)
+        fun rememberSearch() {
+            val query = edit.text?.toString()?.trim().orEmpty()
+            if (query.isBlank()) return
+            val old = historyPrefs.getString("queries", "").orEmpty().split("\n").filter(String::isNotBlank)
+            historyPrefs.edit().putString("queries", (listOf(query) + old.filterNot { it.equals(query, true) }).take(10).joinToString("\n")).apply()
+        }
+        fun hideSearchKeyboard() {
+            val keyboard = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            keyboard.hideSoftInputFromWindow(edit.windowToken, 0)
+            edit.clearFocus()
+        }
+        view.findViewById<View>(R.id.search_history).setOnClickListener {
+            val queries = historyPrefs.getString("queries", "").orEmpty().split("\n").filter(String::isNotBlank)
+            if (queries.isEmpty()) {
+                Toast.makeText(requireContext(), "История поиска пока пуста", Toast.LENGTH_SHORT).show()
+            } else {
+                AlertDialog.Builder(requireContext()).setTitle("История поиска")
+                    .setItems(queries.toTypedArray()) { _, which -> edit.setText(queries[which]); edit.setSelection(edit.length()) }
+                    .setNeutralButton("Очистить") { _, _ -> historyPrefs.edit().remove("queries").apply() }
+                    .setNegativeButton("Закрыть", null).show()
             }
+        }
 
         view.findViewById<View>(R.id.search_submit)
             .setOnClickListener {
-                edit.clearFocus()
-
-                val keyboard = requireContext().getSystemService(
-                    android.content.Context.INPUT_METHOD_SERVICE
-                ) as android.view.inputmethod.InputMethodManager
-
-                keyboard.hideSoftInputFromWindow(
-                    edit.windowToken,
-                    0
-                )
+                rememberSearch()
+                hideSearchKeyboard()
             }
+
+        edit.setOnEditorActionListener { _, _, _ -> rememberSearch(); hideSearchKeyboard(); true }
 
         val initialQuery = arguments
             ?.getString(ARG_QUERY)
@@ -1015,9 +1086,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                model.productsFlow.collect {
-                    render(edit.text?.toString().orEmpty())
-                }
+                launch { model.productsFlow.collect { render(edit.text?.toString().orEmpty()) } }
+                launch { model.isLoading.collect { render(edit.text?.toString().orEmpty()) } }
+                launch { model.error.collect { render(edit.text?.toString().orEmpty()) } }
             }
         }
     }
@@ -1068,7 +1139,7 @@ class BagFragment : Fragment(R.layout.fragment_bag) {
             if (model.cart.isEmpty()) View.VISIBLE else View.GONE
 
         view.findViewById<TextView>(R.id.bag_count).text =
-            "В корзине ${model.cart.size} товара"
+            "В корзине ${model.getCartItemCount()} товара"
 
         model.cart.forEach { product ->
             val card = layoutInflater.inflate(
@@ -1175,10 +1246,7 @@ private fun bindProduct(
             emoji.visibility = View.GONE
         }
     } else {
-        ProductImageLoader.load(
-            photo,
-            product.imageUrl
-        )
+        ProductImageLoader.load(photo, product.imageUrl)
     }
 
     view.findViewById<TextView>(
@@ -1214,9 +1282,10 @@ private fun bindProduct(
         }
     }
 
-    view.findViewById<TextView>(
-        R.id.product_badge
-    ).text = product.badge
+    view.findViewById<TextView>(R.id.product_badge).apply {
+        text = product.badge
+        visibility = if (product.badge.isBlank()) View.GONE else View.VISIBLE
+    }
 
     view.setOnClickListener {
         (context as? MainActivity)?.openProduct(product.id)
@@ -1250,16 +1319,33 @@ private fun bindProduct(
         updateFavorite()
     }
 
-    view.findViewById<MaterialButton>(
-        R.id.product_add
-    ).setOnClickListener {
-        model.addToCart(product)
+    val addButton = view.findViewById<MaterialButton>(R.id.product_add)
+    addButton.visibility = View.VISIBLE
+    fun refreshCartButton() {
+        val added = model.isInCart(product)
+        val unavailable = product.stock <= 0 && !added
+        addButton.text = when { added -> "Убрать из корзины"; unavailable -> "Нет в наличии"; else -> "В корзину" }
+        addButton.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(context, when { added -> R.color.altyn_warning; unavailable -> R.color.altyn_card_border; else -> R.color.altyn_forest_green })
+        )
+        addButton.setTextColor(ContextCompat.getColor(context, if (unavailable) R.color.altyn_graphite else R.color.altyn_on_forest))
+        addButton.isEnabled = !unavailable
+    }
+    refreshCartButton()
+    addButton.setOnClickListener {
+        val added = if (model.isInCart(product)) {
+            model.removeFromCart(product)
+            false
+        } else {
+            model.addToCart(product)
+        }
+        refreshCartButton()
 
         (context as? MainActivity)?.refreshCartBadge()
 
         Toast.makeText(
             context,
-            "Добавили в корзину",
+            if (added) "Добавили в корзину" else if (model.isInCart(product)) "На складе максимум ${product.stock} шт." else "Убрали из корзины",
             Toast.LENGTH_SHORT
         ).show()
     }

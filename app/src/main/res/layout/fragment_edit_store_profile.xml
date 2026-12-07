@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF7F2"
+    android:background="@color/altyn_warm_white"
     android:fillViewport="true">
 
     <LinearLayout
@@ -19,14 +19,14 @@
             android:layout_height="48dp"
             android:text="← Назад"
             android:textAllCaps="false"
-            android:textColor="#1F4D3A" />
+            android:textColor="@color/altyn_forest_green" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:text="Профиль магазина"
-            android:textColor="#263D30"
+            android:textColor="@color/altyn_graphite"
             android:textSize="27sp"
             android:textStyle="bold" />
 
@@ -36,7 +36,7 @@
             android:layout_height="140dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="24dp"
-            android:background="#E7E2D8"
+            android:background="@color/altyn_card_border"
             android:contentDescription="Логотип магазина"
             android:scaleType="centerCrop" />
 
@@ -45,10 +45,10 @@
             android:layout_width="match_parent"
             android:layout_height="50dp"
             android:layout_marginTop="12dp"
-            android:backgroundTint="#E7E2D8"
+            android:backgroundTint="@color/altyn_card_border"
             android:text="Изменить логотип"
             android:textAllCaps="false"
-            android:textColor="#1F4D3A"
+            android:textColor="@color/altyn_forest_green"
             app:cornerRadius="12dp" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -96,10 +96,10 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="28dp"
-            android:backgroundTint="#1F4D3A"
+            android:backgroundTint="@color/altyn_forest_green"
             android:text="Сохранить изменения"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/altyn_on_forest"
             android:textSize="16sp"
             app:cornerRadius="14dp" />
 

@@ -22,14 +22,25 @@ object ProductImageLoader {
         }
     }
 
-    fun load(imageView: ImageView, imageUrl: String?) {
+    fun load(
+        imageView: ImageView,
+        imageUrl: String?,
+        resizeParentToPhoto: Boolean = false,
+        maxParentHeightDp: Int = 420,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
         imageView.setImageDrawable(null)
         imageView.tag = imageUrl
 
-        if (imageUrl.isNullOrBlank()) return
+        if (imageUrl.isNullOrBlank()) {
+            onComplete?.invoke(false)
+            return
+        }
 
         cache.get(imageUrl)?.let {
             imageView.setImageBitmap(it)
+            if (resizeParentToPhoto) resizeParent(imageView, it.width, it.height, maxParentHeightDp)
+            onComplete?.invoke(true)
             return
         }
 
@@ -63,11 +74,28 @@ object ProductImageLoader {
 
             mainHandler.post {
                 target.get()?.let { view ->
-                    if (view.tag == imageUrl && bitmap != null) {
-                        view.setImageBitmap(bitmap)
+                    if (view.tag == imageUrl) {
+                        if (bitmap != null) {
+                            view.setImageBitmap(bitmap)
+                            if (resizeParentToPhoto) resizeParent(view, bitmap.width, bitmap.height, maxParentHeightDp)
+                        }
+                        onComplete?.invoke(bitmap != null)
                     }
                 }
             }
         }
+    }
+
+    private fun resizeParent(imageView: ImageView, width: Int, height: Int, maxHeightDp: Int) {
+        val frame = imageView.parent as? android.view.View ?: return
+        if (frame.width <= 0) {
+            frame.post { if (frame.width > 0) resizeParent(imageView, width, height, maxHeightDp) }
+            return
+        }
+        val density = imageView.resources.displayMetrics.density
+        val availableWidth = frame.width
+        val targetHeight = (availableWidth.toFloat() * height / width.coerceAtLeast(1))
+            .coerceIn(140f * density, maxHeightDp * density).toInt()
+        frame.layoutParams = frame.layoutParams.apply { this.height = targetHeight }
     }
 }

@@ -3,8 +3,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF7F2"
-    android:fillViewport="true">
+    android:background="@color/altyn_warm_white"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:paddingBottom="104dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,7 +18,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Seller Studio"
-            android:textColor="#263D30"
+            android:textColor="@color/altyn_graphite"
             android:textSize="28sp"
             android:textStyle="bold" />
 
@@ -26,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:text="Загрузка магазина..."
-            android:textColor="#263D30"
+            android:textColor="@color/altyn_graphite"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -35,7 +37,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textColor="#77776F"
+            android:textColor="@color/altyn_field_hint"
             android:textSize="14sp" />
 
 
@@ -44,7 +46,7 @@
             android:layout_width="112dp"
             android:layout_height="112dp"
             android:layout_marginTop="16dp"
-            android:background="#E7E2D8"
+            android:background="@color/altyn_card_border"
             android:contentDescription="Логотип магазина"
             android:scaleType="centerCrop" />
 
@@ -53,10 +55,10 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="12dp"
-            android:backgroundTint="#E7E2D8"
+            android:backgroundTint="@color/altyn_card_border"
             android:text="Редактировать магазин"
             android:textAllCaps="false"
-            android:textColor="#1F4D3A"
+            android:textColor="@color/altyn_forest_green"
             app:cornerRadius="12dp" />
 
 
@@ -64,9 +66,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            app:cardBackgroundColor="#FFFFFF"
+            app:cardBackgroundColor="@color/altyn_card_white"
             app:cardCornerRadius="16dp"
-            app:strokeColor="#E7E2D8"
+            app:strokeColor="@color/altyn_card_border"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -79,7 +81,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Управление магазином"
-                    android:textColor="#263D30"
+                    android:textColor="@color/altyn_graphite"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -88,7 +90,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Добавляйте товары и управляйте своим ассортиментом."
-                    android:textColor="#77776F"
+                    android:textColor="@color/altyn_field_hint"
                     android:textSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -96,10 +98,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="54dp"
                     android:layout_marginTop="20dp"
-                    android:backgroundTint="#1F4D3A"
+                    android:backgroundTint="@color/altyn_forest_green"
                     android:text="Добавить товар"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/altyn_on_forest"
                     app:cornerRadius="12dp" />
 
             </LinearLayout>
@@ -110,7 +112,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
             android:text="Мои товары"
-            android:textColor="#263D30"
+            android:textColor="@color/altyn_graphite"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -120,7 +122,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="Загрузка товаров..."
-            android:textColor="#77776F"
+            android:textColor="@color/altyn_field_hint"
             android:textSize="14sp" />
 
         <LinearLayout
@@ -138,7 +140,7 @@
             android:layout_marginTop="24dp"
             android:text="Вернуться к покупкам"
             android:textAllCaps="false"
-            android:textColor="#1F4D3A"
+            android:textColor="@color/altyn_forest_green"
             android:textSize="15sp" />
 
     </LinearLayout>

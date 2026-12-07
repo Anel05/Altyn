@@ -1,10 +1,12 @@
 package kz.altyn.market.ui.seller
 
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -12,28 +14,41 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import kz.altyn.market.MainActivity
 import kz.altyn.market.R
 import kz.altyn.market.data.model.Product
+import kz.altyn.market.data.remote.CloudinaryUploader
 import kz.altyn.market.ui.ProductImageLoader
 import kz.altyn.market.viewmodel.ProductViewModel
 import kz.altyn.market.viewmodel.StoreViewModel
+import kz.altyn.market.viewmodel.ShopViewModel
 
 class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
     private val storeViewModel: StoreViewModel by viewModels()
     private val productViewModel: ProductViewModel by viewModels()
+    private val shopViewModel: ShopViewModel by activityViewModels()
 
     private var currentUserId: String? = null
     private var productsContainer: LinearLayout? = null
     private var productsStatus: TextView? = null
+    private var onEditPhotosSelected: ((List<Uri>) -> Unit)? = null
+    private val editProductPhotosPicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        onEditPhotosSelected?.invoke(uris)
+    }
+
+    private fun themeColor(id: Int): Int = ContextCompat.getColor(requireContext(), id)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -173,6 +188,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         currentUserId?.let { uid ->
             storeViewModel.loadStore(uid)
             productViewModel.loadSellerProducts(uid)
+            shopViewModel.loadProducts()
         }
     }
 
@@ -186,8 +202,8 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             radius = dp(16).toFloat()
             cardElevation = dp(2).toFloat()
             strokeWidth = dp(1)
-            strokeColor = Color.parseColor("#E7E2D8")
-            setCardBackgroundColor(Color.WHITE)
+            strokeColor = themeColor(R.color.altyn_card_border)
+            setCardBackgroundColor(themeColor(R.color.altyn_card_white))
 
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -208,7 +224,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 dp(180)
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.parseColor("#E7E2D8"))
+            setBackgroundColor(themeColor(R.color.altyn_card_border))
             contentDescription = "Фотография ${product.name}"
         }
 
@@ -220,7 +236,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val name = TextView(context).apply {
             text = product.name
             textSize = 17f
-            setTextColor(Color.parseColor("#263D30"))
+            setTextColor(themeColor(R.color.altyn_graphite))
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(0, dp(12), 0, 0)
         }
@@ -228,21 +244,21 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val description = TextView(context).apply {
             text = product.description.ifBlank { "Описание отсутствует" }
             textSize = 13f
-            setTextColor(Color.parseColor("#77776F"))
+            setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(6), 0, 0)
         }
 
         val category = TextView(context).apply {
             text = "Категория: ${product.categoryId}"
             textSize = 13f
-            setTextColor(Color.parseColor("#77776F"))
+            setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(8), 0, 0)
         }
 
         val price = TextView(context).apply {
             text = "${product.price} ₸"
             textSize = 17f
-            setTextColor(Color.parseColor("#1F4D3A"))
+            setTextColor(themeColor(R.color.altyn_forest_green))
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(0, dp(8), 0, 0)
         }
@@ -250,7 +266,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val stock = TextView(context).apply {
             text = "На складе: ${product.stock} шт."
             textSize = 13f
-            setTextColor(Color.parseColor("#77776F"))
+            setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(4), 0, 0)
         }
 
@@ -262,15 +278,11 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             }
             textSize = 12f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(
-                Color.parseColor(
-                    when {
-                        product.stock == 0 -> "#A05252"
-                        product.stock <= 5 -> "#B7791F"
-                        else -> "#1F4D3A"
-                    }
-                )
-            )
+            setTextColor(when {
+                product.stock == 0 -> themeColor(R.color.altyn_warning)
+                product.stock <= 5 -> themeColor(R.color.altyn_low_stock)
+                else -> themeColor(R.color.altyn_forest_green)
+            })
             setPadding(0, dp(5), 0, 0)
         }
 
@@ -279,9 +291,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             textSize = 12f
             gravity = Gravity.END
             setTextColor(
-                Color.parseColor(
-                    if (product.isActive) "#1F4D3A" else "#A05252"
-                )
+                themeColor(if (product.isActive) R.color.altyn_forest_green else R.color.altyn_warning)
             )
             setPadding(0, dp(8), 0, 0)
         }
@@ -295,10 +305,10 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val editButton = MaterialButton(context).apply {
             text = "Изменить"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(themeColor(R.color.altyn_on_forest))
             backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
-                    Color.parseColor("#1F4D3A")
+                    themeColor(R.color.altyn_forest_green)
                 )
             layoutParams = LinearLayout.LayoutParams(
                 0,
@@ -316,10 +326,10 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val activeButton = MaterialButton(context).apply {
             text = if (product.isActive) "Снять" else "Активировать"
             isAllCaps = false
-            setTextColor(Color.parseColor("#1F4D3A"))
+            setTextColor(themeColor(R.color.altyn_forest_green))
             backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
-                    Color.parseColor("#E7E2D8")
+                    themeColor(R.color.altyn_card_border)
                 )
             layoutParams = LinearLayout.LayoutParams(
                 0,
@@ -353,10 +363,10 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val updateStockButton = MaterialButton(context).apply {
             text = "Изменить остаток"
             isAllCaps = false
-            setTextColor(Color.parseColor("#1F4D3A"))
+            setTextColor(themeColor(R.color.altyn_forest_green))
             backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
-                    Color.parseColor("#E7E2D8")
+                    themeColor(R.color.altyn_card_border)
                 )
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -372,10 +382,10 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         val deleteButton = MaterialButton(context).apply {
             text = "Удалить товар"
             isAllCaps = false
-            setTextColor(Color.parseColor("#A05252"))
+            setTextColor(themeColor(R.color.altyn_warning))
             backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
-                    Color.parseColor("#F5E8E5")
+                    themeColor(R.color.altyn_warning_surface)
                 )
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -511,17 +521,34 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             android.text.InputType.TYPE_CLASS_NUMBER
         )
 
-        val categoryInput = createInput(
-            "Категория",
-            product.categoryId,
-            android.text.InputType.TYPE_CLASS_TEXT
-        )
+        val categoryInput = MaterialAutoCompleteTextView(context).apply {
+            hint = "Категория"
+            setText(product.categoryId, false)
+            inputType = android.text.InputType.TYPE_NULL
+            setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, kz.altyn.market.data.ShopData.categories.map { it.first }))
+            setOnClickListener { showDropDown() }
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
+
+        var selectedPhotoUris: List<Uri> = emptyList()
+        val photosButton = MaterialButton(context).apply {
+            text = "Изменить фото (${product.images.size})"
+            isAllCaps = false
+            setOnClickListener {
+                onEditPhotosSelected = { uris ->
+                    selectedPhotoUris = uris
+                    text = if (uris.isEmpty()) "Оставить текущие фото" else "Выбрано фото: ${uris.size}"
+                }
+                editProductPhotosPicker.launch("image/*")
+            }
+        }
 
         form.addView(nameInput)
         form.addView(descriptionInput)
         form.addView(priceInput)
         form.addView(stockInput)
         form.addView(categoryInput)
+        form.addView(photosButton)
 
         val dialog = AlertDialog.Builder(context)
             .setTitle("Редактировать товар")
@@ -558,17 +585,23 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                             categoryInput.error = "Укажите категорию"
                         }
 
-                        else -> {
-                            productViewModel.updateProduct(
-                                product.copy(
+                        else -> viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val images = if (selectedPhotoUris.isEmpty()) product.images else
+                                    selectedPhotoUris.map { CloudinaryUploader.uploadImage(context, it) }
+                                productViewModel.updateProduct(product.copy(
                                     name = name,
                                     description = description,
                                     price = price,
                                     stock = stock,
-                                    categoryId = category
-                                )
-                            )
-                            dialog.dismiss()
+                                    categoryId = category,
+                                    images = images
+                                ))
+                                onEditPhotosSelected = null
+                                dialog.dismiss()
+                            } catch (error: Exception) {
+                                showMessage(error.localizedMessage ?: "Не удалось загрузить фото")
+                            }
                         }
                     }
                 }

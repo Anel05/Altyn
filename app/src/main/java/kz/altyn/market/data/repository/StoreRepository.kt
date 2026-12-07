@@ -61,6 +61,14 @@ class StoreRepository(
         return document.toObject(Store::class.java)
     }
 
+    /** Public store profile used to label products in the buyer catalog. */
+    suspend fun getPublicStoreById(storeId: String): Store? {
+        if (storeId.isBlank()) return null
+        val document = storesCollection.document(storeId).get()
+            .awaitHandled("loading public store")
+        return document.toObject(Store::class.java)
+    }
+
     suspend fun getStoreByOwnerId(ownerId: String): Store? {
         val currentUserId = getCurrentUserId()
 
