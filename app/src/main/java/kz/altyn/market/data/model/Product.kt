@@ -1,5 +1,7 @@
 package kz.altyn.market.data.model
 
+import com.google.firebase.firestore.PropertyName
+
 data class Product(
     val productId: String = "",
     val sellerId: String = "",
@@ -12,5 +14,8 @@ data class Product(
     val categoryId: String = "",
     val images: List<String> = emptyList(),
     val rating: Double = 0.0,
-    val isActive: Boolean = true
+
+    @get:PropertyName("isActive")
+    @set:PropertyName("isActive")
+    var isActive: Boolean = true
 )

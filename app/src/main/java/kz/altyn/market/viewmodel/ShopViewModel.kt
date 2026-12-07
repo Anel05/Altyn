@@ -1,10 +1,8 @@
-
 package kz.altyn.market.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kz.altyn.market.data.ShopData
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.data.repository.ProductRepository
 import kz.altyn.market.data.repository.StoreRepository
@@ -24,7 +22,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         Application.MODE_PRIVATE
     )
 
-    private val _products = MutableStateFlow(ShopData.products)
+    private val _products = MutableStateFlow<List<ShopProduct>>(emptyList())
     val productsFlow: StateFlow<List<ShopProduct>> = _products
 
     // Сохраняем совместимость с экранами, использующими model.products
@@ -95,10 +93,9 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                         stock = product.stock
                     )
                 }
-                // Демокаталог frontend остаётся доступным рядом с реальными товарами Firestore.
-                _products.value = (remoteProducts + ShopData.products).distinctBy {
-                    if (it.firestoreId.isBlank()) "local:${it.id}" else "firestore:${it.firestoreId}"
-                }
+                // Покупательский каталог содержит только товары из Firestore.
+                _products.value = remoteProducts
+
                 restoreCart()
             } catch (e: CancellationException) {
                 throw e
@@ -106,10 +103,8 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                 _error.value = e.localizedMessage
                     ?: "Не удалось загрузить каталог"
 
-                // При ошибке Firestore оставляем локальный каталог
-                if (_products.value.isEmpty()) {
-                    _products.value = ShopData.products
-                }
+                // При ошибке Firestore не подменяем реальные данные демокаталогом.
+                _products.value = emptyList()
             } finally {
                 _isLoading.value = false
             }
