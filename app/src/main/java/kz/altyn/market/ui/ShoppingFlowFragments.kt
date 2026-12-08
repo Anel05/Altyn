@@ -463,58 +463,289 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
 class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
     private val model: ShopViewModel by activityViewModels()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        view.findViewById<TextView>(R.id.flow_title).text = "Детали заказа"
-        val body = view.findViewById<LinearLayout>(R.id.flow_body)
-        body.removeAllViews()
-        val orderId = arguments?.getString("orderId").orEmpty()
-        view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val order = model.buyerOrders.value.firstOrNull { it.orderId == orderId }
-                    ?: kz.altyn.market.data.repository.OrderRepository().getOrderById(orderId)
+    class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
+
+        private val model: ShopViewModel by activityViewModels()
+
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+
+            view.findViewById<TextView>(R.id.flow_title).text = "Детали заказа"
+
+            val body = view.findViewById<LinearLayout>(R.id.flow_body)
+            body.removeAllViews()
+
+            val orderId = arguments?.getString("orderId").orEmpty()
+            view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
+
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    val order = model.buyerOrders.value.firstOrNull {
+                        it.orderId == orderId
+                    } ?: kz.altyn.market.data.repository.OrderRepository()
+                        .getOrderById(orderId)
                     ?: throw IllegalStateException("Заказ не найден")
-                body.removeAllViews()
-                body.addView(label(requireContext(), "Заказ ${order.orderId}").apply {
-                    textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD)
-                })
-                val status = when (order.status) {
-                    "PENDING" -> "Принят"; "PROCESSING" -> "Собирается"
-                    "SHIPPED" -> "В пути"; "DELIVERED" -> "Доставлен"
-                    "CANCELLED" -> "Отменён"; else -> order.status
-                }
-                body.addView(label(requireContext(), "Статус: $status"))
-                body.addView(label(requireContext(), "Дата: ${SimpleDateFormat("dd MMMM yyyy · HH:mm", Locale("ru")).format(Date(order.createdAt))}"))
-                body.addView(label(requireContext(), "Состав заказа"))
-                order.items.forEach { item ->
-                    val row = LinearLayout(requireContext()).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-                        setPadding(12, 12, 12, 12); background = rounded(Color.WHITE)
-                        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 }
-                    }
-                    val image = ImageView(requireContext()).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        layoutParams = LinearLayout.LayoutParams(dp(76), dp(82)); clipToOutline = true
-                    }
-                    if (item.imageUrl.isNotBlank()) ProductImageLoader.load(image, item.imageUrl)
-                    row.addView(image)
-                    row.addView(label(requireContext(), "${item.name}\n${item.quantity} шт. × ${"%,.0f".format(Locale.US, item.price).replace(',', ' ')} ₸").apply {
-                        textSize = 14f; setPadding(dp(12), 0, 0, 0)
+
+                    body.removeAllViews()
+
+                    body.addView(label(requireContext(), "Заказ ${order.orderId}").apply {
+                        textSize = 22f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
                     })
-                    body.addView(row)
+
+                    val status = when (order.status) {
+                        "PENDING" -> "Принят"
+                        "PROCESSING" -> "Собирается"
+                        "SHIPPED" -> "В пути"
+                        "DELIVERED" -> "Доставлен"
+                        "CANCELLED" -> "Отменён"
+                        else -> order.status
+                    }
+
+                    body.addView(label(requireContext(), "Статус: $status"))
+
+                    body.addView(label(requireContext(),
+                        "Дата: ${SimpleDateFormat("dd MMMM yyyy · HH:mm", Locale("ru")).format(Date(order.createdAt))}"
+                    ))
+
+                    body.addView(label(requireContext(), "Состав заказа"))
+
+                    // Проверяем ранее оставленные отзывы.
+                    val uid = FirebaseAuth.getInstance().currentUser?.uid
+
+                    val existingReviews = if (
+                        order.status == "DELIVERED" && uid != null
+                    ) {
+                        ReviewRepository().getBuyerReviews(uid)
+                    } else {
+                        emptyList()
+                    }
+
+                    order.items.forEach { item ->
+
+                        val row = LinearLayout(requireContext()).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = android.view.Gravity.CENTER_VERTICAL
+                            setPadding(12, 12, 12, 12)
+                            background = rounded(Color.WHITE)
+                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = 8
+                            }
+                        }
+
+                        val image = ImageView(requireContext()).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            layoutParams = LinearLayout.LayoutParams(dp(76), dp(82))
+                            clipToOutline = true
+                        }
+
+                        if (item.imageUrl.isNotBlank()) {
+                            ProductImageLoader.load(image, item.imageUrl)
+                        }
+
+                        row.addView(image)
+
+                        row.addView(label(
+                            requireContext(),
+                            "${item.name}\n${item.quantity} шт. × ${
+                                "%,.0f".format(Locale.US, item.price).replace(',', ' ')
+                            } ₸"
+                        ).apply {
+                            textSize = 14f
+                            setPadding(dp(12), 0, 0, 0)
+                        })
+
+                        body.addView(row)
+
+                        // Отзывы доступны только после доставки.
+                        if (order.status == "DELIVERED") {
+
+                            val previousReview = existingReviews.firstOrNull {
+                                it.orderId == order.orderId &&
+                                        it.productId == item.productId
+                            }
+
+                            val reviewButton = Button(requireContext()).apply {
+                                text = if (previousReview != null) {
+                                    "Отзыв отправлен · ★ ${previousReview.rating}"
+                                } else {
+                                    "Оставить отзыв"
+                                }
+
+                                isEnabled = previousReview == null
+
+                                layoutParams = LinearLayout.LayoutParams(
+                                    -1, -2
+                                ).apply {
+                                    bottomMargin = dp(12)
+                                }
+                            }
+
+                            reviewButton.setOnClickListener {
+
+                                var selectedRating = 5
+
+                                val stars = LinearLayout(requireContext()).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    gravity = android.view.Gravity.CENTER
+                                }
+
+                                fun updateStars(score: Int) {
+                                    for (i in 0 until stars.childCount) {
+                                        val star = stars.getChildAt(i) as TextView
+                                        star.text = if (i < score) "★" else "☆"
+                                        star.setTextColor(
+                                            if (i < score) {
+                                                Color.rgb(143, 171, 139)
+                                            } else {
+                                                Color.LTGRAY
+                                            }
+                                        )
+                                    }
+                                }
+
+                                (1..5).forEach { value ->
+                                    stars.addView(TextView(requireContext()).apply {
+                                        textSize = 34f
+                                        gravity = android.view.Gravity.CENTER
+                                        setPadding(dp(5), 0, dp(5), 0)
+
+                                        setOnClickListener {
+                                            selectedRating = value
+                                            updateStars(value)
+                                        }
+                                    })
+                                }
+
+                                updateStars(selectedRating)
+
+                                val reviewText = EditText(requireContext()).apply {
+                                    hint = "Расскажите о товаре"
+                                    minLines = 3
+                                    maxLines = 6
+                                }
+
+                                val form = LinearLayout(requireContext()).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(20), dp(8), dp(20), 0)
+                                    addView(label(requireContext(), "Ваша оценка"))
+                                    addView(stars)
+                                    addView(label(requireContext(), "Ваш отзыв"))
+                                    addView(reviewText)
+                                }
+
+                                AlertDialog.Builder(requireContext())
+                                    .setTitle(item.name)
+                                    .setView(form)
+                                    .setNegativeButton("Отмена", null)
+                                    .setPositiveButton("Отправить", null)
+                                    .create()
+                                    .apply {
+                                        setOnShowListener {
+                                            getButton(AlertDialog.BUTTON_POSITIVE)
+                                                .setOnClickListener {
+
+                                                    val text = reviewText.text.toString().trim()
+
+                                                    if (text.isBlank()) {
+                                                        reviewText.error = "Напишите отзыв"
+                                                        return@setOnClickListener
+                                                    }
+
+                                                    if (uid == null) {
+                                                        Toast.makeText(
+                                                            requireContext(),
+                                                            "Необходимо войти в аккаунт",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                        return@setOnClickListener
+                                                    }
+
+                                                    val sendButton =
+                                                        getButton(AlertDialog.BUTTON_POSITIVE)
+
+                                                    sendButton.isEnabled = false
+
+                                                    viewLifecycleOwner.lifecycleScope.launch {
+                                                        try {
+                                                            ReviewRepository().addReview(
+                                                                Review(
+                                                                    productId = item.productId,
+                                                                    buyerId = uid,
+                                                                    orderId = order.orderId,
+                                                                    rating = selectedRating,
+                                                                    text = text
+                                                                )
+                                                            )
+
+                                                            reviewButton.text =
+                                                                "Отзыв отправлен · ★ $selectedRating"
+
+                                                            reviewButton.isEnabled = false
+
+                                                            Toast.makeText(
+                                                                requireContext(),
+                                                                "Спасибо! Ваш отзыв сохранён.",
+                                                                Toast.LENGTH_LONG
+                                                            ).show()
+
+                                                            dismiss()
+
+                                                        } catch (e: Exception) {
+                                                            sendButton.isEnabled = true
+
+                                                            Toast.makeText(
+                                                                requireContext(),
+                                                                e.localizedMessage
+                                                                    ?: "Не удалось отправить отзыв",
+                                                                Toast.LENGTH_LONG
+                                                            ).show()
+                                                        }
+                                                    }
+                                                }
+                                        }
+                                        show()
+                                    }
+                            }
+
+                            body.addView(reviewButton)
+                        }
+                    }
+
+                    body.addView(label(requireContext(), "Адрес доставки: ${order.address}"))
+
+                    body.addView(label(
+                        requireContext(),
+                        "Итого: ${"%,.0f".format(Locale.US, order.total).replace(',', ' ')} ₸"
+                    ).apply {
+                        textSize = 19f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                    })
+
+                } catch (e: Exception) {
+                    body.removeAllViews()
+                    body.addView(label(
+                        requireContext(),
+                        e.localizedMessage ?: "Не удалось загрузить заказ"
+                    ))
                 }
-                body.addView(label(requireContext(), "Адрес доставки: ${order.address}"))
-                body.addView(label(requireContext(), "Итого: ${"%,.0f".format(Locale.US, order.total).replace(',', ' ')} ₸").apply {
-                    textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD)
-                })
-            } catch (e: Exception) {
-                body.removeAllViews()
-                body.addView(label(requireContext(), e.localizedMessage ?: "Не удалось загрузить заказ"))
             }
         }
+
+        private fun dp(value: Int) =
+            (value * resources.displayMetrics.density).toInt()
+
+        companion object {
+            fun newInstance(orderId: String) =
+                OrderDetailFragment().apply {
+                    arguments = Bundle().apply {
+                        putString("orderId", orderId)
+                    }
+                }
+        }
     }
+
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
