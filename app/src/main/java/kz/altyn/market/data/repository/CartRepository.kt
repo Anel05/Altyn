@@ -1,3 +1,4 @@
+
 package kz.altyn.market.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
@@ -16,32 +17,172 @@ class CartRepository(
 
     private fun getCurrentUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("User is not authenticated")
+            ?: throw IllegalStateException("Пользователь не авторизован")
+    }
+
+    private fun checkOwner(buyerId: String): String {
+        val uid = getCurrentUserId()
+
+        require(buyerId == uid) {
+            "Можно изменять только собственную корзину"
+        }
+
+        return uid
     }
 
     // Получение корзины текущего пользователя
     suspend fun getCart(buyerId: String): Cart {
-        val currentUserId = getCurrentUserId()
+        val uid = checkOwner(buyerId)
 
-        require(buyerId == currentUserId) {
-            "You can only access your own cart"
-        }
-
-        val document = cartsCollection.document(currentUserId)
+        val snapshot = cartsCollection
+            .document(uid)
             .get()
             .awaitHandled("loading shopping cart")
 
-        return document.toObject(Cart::class.java)
-            ?: Cart(buyerId = currentUserId)
+        return snapshot.toObject(Cart::class.java)
+            ?: Cart(buyerId = uid)
     }
 
-    // Добавление товара в корзину
-    suspend fun addItem(buyerId: String, item: CartItem) {
-        val currentUserId = getCurrentUserId()
+    /**
+     * Первичная синхронизация локальной корзины с Firestore.
+     *
+     * Если товар уже есть в обеих корзинах,
+     * берём большее количество, а не складываем его.
+     * Повторная синхронизация не удваивает товары.
+     */
+    suspend fun mergeLocalCart(
+        buyerId: String,
+        localItems: List<CartItem>
+    ): Cart {
+        val uid = checkOwner(buyerId)
+        val remoteCart = getCart(uid)
 
-        require(buyerId == currentUserId) {
-            "You can only update your own cart"
+        val quantities = mutableMapOf<String, Int>()
+
+        remoteCart.items.forEach { item ->
+            if (item.productId.isNotBlank() && item.quantity > 0) {
+                quantities[item.productId] = maxOf(
+                    quantities[item.productId] ?: 0,
+                    item.quantity
+                )
+            }
         }
+
+        localItems.forEach { item ->
+            require(item.productId.isNotBlank()) {
+                "Product ID cannot be empty"
+            }
+
+            require(item.quantity > 0) {
+                "Quantity must be greater than zero"
+            }
+
+            quantities[item.productId] = maxOf(
+                quantities[item.productId] ?: 0,
+                item.quantity
+            )
+        }
+
+        val verifiedItems = quantities.map { (productId, quantity) ->
+            createVerifiedCartItem(productId, quantity)
+        }
+
+        return saveCart(uid, verifiedItems)
+    }
+
+    /**
+     * Полная замена содержимого корзины.
+     * Используется после добавления, изменения количества
+     * или удаления товара.
+     */
+    suspend fun replaceCart(
+        buyerId: String,
+        items: List<CartItem>
+    ): Cart {
+        val uid = checkOwner(buyerId)
+
+        val aggregatedItems = items
+            .groupBy { it.productId }
+            .map { (productId, groupedItems) ->
+                require(productId.isNotBlank()) {
+                    "Product ID cannot be empty"
+                }
+
+                val quantity = groupedItems.sumOf { it.quantity }
+
+                require(quantity > 0) {
+                    "Quantity must be greater than zero"
+                }
+
+                productId to quantity
+            }
+
+        val verifiedItems = aggregatedItems.map { (productId, quantity) ->
+            createVerifiedCartItem(productId, quantity)
+        }
+
+        return saveCart(uid, verifiedItems)
+    }
+
+    // Проверка товара и получение актуальных данных из Firestore
+    private suspend fun createVerifiedCartItem(
+        productId: String,
+        quantity: Int
+    ): CartItem {
+        val snapshot = productsCollection
+            .document(productId)
+            .get()
+            .awaitHandled("checking product")
+
+        val product = snapshot.toObject(Product::class.java)
+            ?: throw IllegalStateException("Товар $productId не найден")
+
+        require(product.isActive) {
+            "Товар ${product.name} недоступен"
+        }
+
+        require(quantity <= product.stock) {
+            "Недостаточно товара ${product.name} на складе"
+        }
+
+        return CartItem(
+            productId = productId,
+            sellerId = product.sellerId,
+            storeId = product.storeId,
+            name = product.name,
+            price = product.price,
+            quantity = quantity,
+            imageUrl = product.images.firstOrNull().orEmpty()
+        )
+    }
+
+    // Сохранение корзины в Firestore
+    private suspend fun saveCart(
+        buyerId: String,
+        items: List<CartItem>
+    ): Cart {
+        val uid = checkOwner(buyerId)
+
+        val cart = Cart(
+            buyerId = uid,
+            items = items,
+            updatedAt = System.currentTimeMillis()
+        )
+
+        cartsCollection
+            .document(uid)
+            .set(cart)
+            .awaitHandled("saving shopping cart")
+
+        return cart
+    }
+
+    // Добавление товара
+    suspend fun addItem(
+        buyerId: String,
+        item: CartItem
+    ) {
+        val uid = checkOwner(buyerId)
 
         require(item.productId.isNotBlank()) {
             "Product ID cannot be empty"
@@ -51,68 +192,32 @@ class CartRepository(
             "Quantity must be greater than zero"
         }
 
-        val productDocument = productsCollection
-            .document(item.productId)
-            .get()
-            .awaitHandled("checking product")
+        val currentCart = getCart(uid)
 
-        val product = productDocument.toObject(Product::class.java)
-            ?: throw IllegalStateException("Product not found")
-
-        require(product.isActive) {
-            "Product is unavailable"
+        val existingItem = currentCart.items.find {
+            it.productId == item.productId
         }
 
-        require(item.quantity <= product.stock) {
-            "Not enough stock for ${product.name}"
-        }
+        val newQuantity = (existingItem?.quantity ?: 0) + item.quantity
 
-        // Берём актуальную цену из Firestore
-        val verifiedItem = item.copy(
-            price = product.price
+        val verifiedItem = createVerifiedCartItem(
+            item.productId,
+            newQuantity
         )
 
-        updateCart(currentUserId) { items ->
+        val updatedItems = currentCart.items
+            .filterNot { it.productId == item.productId } + verifiedItem
 
-            val existingItem = items.find {
-                it.productId == verifiedItem.productId
-            }
-
-            if (existingItem != null) {
-                val newQuantity =
-                    existingItem.quantity + verifiedItem.quantity
-
-                require(newQuantity <= product.stock) {
-                    "Not enough stock for ${product.name}"
-                }
-
-                items.map {
-                    if (it.productId == verifiedItem.productId) {
-                        it.copy(
-                            quantity = newQuantity,
-                            price = product.price
-                        )
-                    } else {
-                        it
-                    }
-                }
-            } else {
-                items + verifiedItem
-            }
-        }
+        saveCart(uid, updatedItems)
     }
 
-    // Изменение количества товара
+    // Изменение количества товара. Ноль означает удаление.
     suspend fun updateQuantity(
         buyerId: String,
         productId: String,
         quantity: Int
     ) {
-        val currentUserId = getCurrentUserId()
-
-        require(buyerId == currentUserId) {
-            "You can only update your own cart"
-        }
+        val uid = checkOwner(buyerId)
 
         require(productId.isNotBlank()) {
             "Product ID cannot be empty"
@@ -122,118 +227,57 @@ class CartRepository(
             "Quantity cannot be negative"
         }
 
-        if (quantity > 0) {
-            val document = productsCollection
-                .document(productId)
-                .get()
-                .awaitHandled("checking product")
+        val currentCart = getCart(uid)
 
-            val product = document.toObject(Product::class.java)
-                ?: throw IllegalStateException("Product not found")
-
-            require(product.isActive) {
-                "Product is unavailable"
+        val updatedItems = if (quantity == 0) {
+            currentCart.items.filterNot {
+                it.productId == productId
             }
+        } else {
+            val verifiedItem = createVerifiedCartItem(
+                productId,
+                quantity
+            )
 
-            require(quantity <= product.stock) {
-                "Not enough stock for ${product.name}"
-            }
+            currentCart.items
+                .filterNot { it.productId == productId } + verifiedItem
         }
 
-        updateCart(currentUserId) { items ->
-
-            if (quantity == 0) {
-                items.filterNot {
-                    it.productId == productId
-                }
-            } else {
-                items.map {
-                    if (it.productId == productId) {
-                        it.copy(quantity = quantity)
-                    } else {
-                        it
-                    }
-                }
-            }
-        }
+        saveCart(uid, updatedItems)
     }
 
-    // Удаление товара из корзины
+    // Удаление товара
     suspend fun removeItem(
         buyerId: String,
         productId: String
     ) {
-        val currentUserId = getCurrentUserId()
-
-        require(buyerId == currentUserId) {
-            "You can only update your own cart"
-        }
+        val uid = checkOwner(buyerId)
 
         require(productId.isNotBlank()) {
             "Product ID cannot be empty"
         }
 
-        updateCart(currentUserId) { items ->
-            items.filterNot {
-                it.productId == productId
-            }
+        val currentCart = getCart(uid)
+
+        val updatedItems = currentCart.items.filterNot {
+            it.productId == productId
         }
+
+        saveCart(uid, updatedItems)
     }
 
     // Очистка корзины
     suspend fun clearCart(buyerId: String) {
-        val currentUserId = getCurrentUserId()
-
-        require(buyerId == currentUserId) {
-            "You can only clear your own cart"
-        }
-
-        updateCart(currentUserId) {
-            emptyList()
-        }
+        val uid = checkOwner(buyerId)
+        saveCart(uid, emptyList())
     }
 
-    // Подсчёт общей стоимости
+    // Подсчёт общей стоимости по данным Firestore
     suspend fun calculateTotal(buyerId: String): Double {
-        val cart = getCart(buyerId)
+        val currentCart = getCart(buyerId)
 
-        return cart.items.sumOf {
+        return currentCart.items.sumOf {
             it.price * it.quantity
         }
-    }
-
-    // Обновление корзины через Firestore Transaction
-    private suspend fun updateCart(
-        buyerId: String,
-        update: (List<CartItem>) -> List<CartItem>
-    ) {
-        val currentUserId = getCurrentUserId()
-
-        require(buyerId == currentUserId) {
-            "You can only update your own cart"
-        }
-
-        val cartReference = cartsCollection.document(currentUserId)
-
-        firestore.runTransaction { transaction ->
-
-            val snapshot = transaction.get(cartReference)
-
-            val currentCart = snapshot.toObject(Cart::class.java)
-                ?: Cart(buyerId = currentUserId)
-
-            require(currentCart.buyerId == currentUserId) {
-                "Cart ownership verification failed"
-            }
-
-            val updatedCart = currentCart.copy(
-                buyerId = currentUserId,
-                items = update(currentCart.items),
-                updatedAt = System.currentTimeMillis()
-            )
-
-            transaction.set(cartReference, updatedCart)
-
-        }.awaitHandled("updating shopping cart")
     }
 }

@@ -28,21 +28,28 @@ import kotlinx.coroutines.launch
 import kz.altyn.market.MainActivity
 import kz.altyn.market.R
 import kz.altyn.market.data.model.Product
+import kz.altyn.market.data.model.Order
 import kz.altyn.market.data.remote.CloudinaryUploader
 import kz.altyn.market.ui.ProductImageLoader
 import kz.altyn.market.viewmodel.ProductViewModel
 import kz.altyn.market.viewmodel.StoreViewModel
 import kz.altyn.market.viewmodel.ShopViewModel
+import kz.altyn.market.viewmodel.OrderViewModel
 
 class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
     private val storeViewModel: StoreViewModel by viewModels()
     private val productViewModel: ProductViewModel by viewModels()
     private val shopViewModel: ShopViewModel by activityViewModels()
+    private val orderViewModel: OrderViewModel by viewModels()
 
     private var currentUserId: String? = null
     private var productsContainer: LinearLayout? = null
     private var productsStatus: TextView? = null
+    private var ordersStatus: TextView? = null
+    private var ordersContainer: LinearLayout? = null
+    private var ordersFilterContainer: LinearLayout? = null
+    private var selectedOrderStatus: String = "ALL"
     private var onEditPhotosSelected: ((List<Uri>) -> Unit)? = null
     private val editProductPhotosPicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         onEditPhotosSelected?.invoke(uris)
@@ -70,6 +77,8 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
         productsContainer =
             view.findViewById(R.id.seller_products_container)
+
+        createOrdersSection()
 
         val backButton =
             view.findViewById<MaterialButton>(R.id.seller_back_to_shopping)
@@ -180,6 +189,27 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 }
             }
         }
+
+        // Загрузка и отображение заказов этого продавца
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                orderViewModel.uiState.collect { state ->
+                    when {
+                        state.isLoading && state.orders.isEmpty() -> {
+                            ordersStatus?.text = "Загрузка заказов..."
+                        }
+
+                        !state.error.isNullOrBlank() -> {
+                            ordersStatus?.text = state.error
+                        }
+
+                        else -> {
+                            renderSellerOrders(state.orders)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -189,8 +219,308 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             storeViewModel.loadStore(uid)
             productViewModel.loadSellerProducts(uid)
             shopViewModel.loadProducts()
+            orderViewModel.loadSellerOrders(uid)
         }
     }
+
+    /**
+     * Добавляет блок заказов над списком товаров,
+     * не требуя изменения fragment_seller_studio.xml.
+     */
+    private fun createOrdersSection() {
+        val context = requireContext()
+        val parent = productsStatus?.parent as? LinearLayout ?: return
+
+        val section = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(8))
+        }
+
+        section.addView(TextView(context).apply {
+            text = "Заказы магазина"
+            textSize = 22f
+            setTextColor(themeColor(R.color.altyn_graphite))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+
+        ordersStatus = TextView(context).apply {
+            text = "Загрузка заказов..."
+            textSize = 14f
+            setTextColor(themeColor(R.color.altyn_field_hint))
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        section.addView(ordersStatus)
+
+        ordersFilterContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        section.addView(ordersFilterContainer)
+        renderOrderFilters()
+
+        ordersContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        section.addView(ordersContainer)
+
+        // Вставляем блок перед заголовком "Мои товары".
+        val statusIndex = parent.indexOfChild(productsStatus)
+        val insertIndex = (statusIndex - 1).coerceAtLeast(0)
+        parent.addView(section, insertIndex)
+    }
+
+    private fun renderOrderFilters() {
+        val container = ordersFilterContainer ?: return
+        if (!isAdded) return
+
+        container.removeAllViews()
+
+        val filters = listOf(
+            "ALL" to "Все",
+            "PENDING" to "Новые",
+            "PROCESSING" to "Собираются",
+            "SHIPPED" to "В пути",
+            "DELIVERED" to "Доставлены",
+            "CANCELLED" to "Отменены"
+        )
+
+        filters.forEach { (status, title) ->
+            val button = MaterialButton(requireContext()).apply {
+                text = title
+                isAllCaps = false
+                textSize = 11f
+                minHeight = dp(36)
+                minimumHeight = dp(36)
+                insetTop = 0
+                insetBottom = 0
+                setPadding(dp(10), 0, dp(10), 0)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    if (selectedOrderStatus == status)
+                        themeColor(R.color.altyn_forest_green)
+                    else
+                        themeColor(R.color.altyn_card_border)
+                )
+                setTextColor(
+                    if (selectedOrderStatus == status)
+                        themeColor(R.color.altyn_on_forest)
+                    else
+                        themeColor(R.color.altyn_graphite)
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(38)
+                ).apply {
+                    marginEnd = dp(6)
+                }
+                setOnClickListener {
+                    selectedOrderStatus = status
+                    renderOrderFilters()
+                    renderSellerOrders(orderViewModel.uiState.value.orders)
+                }
+            }
+            container.addView(button)
+        }
+    }
+
+    private fun renderSellerOrders(orders: List<Order>) {
+        val container = ordersContainer ?: return
+        if (!isAdded) return
+
+        container.removeAllViews()
+        renderOrderFilters()
+
+        val filteredOrders = if (selectedOrderStatus == "ALL") {
+            orders
+        } else {
+            orders.filter { it.status == selectedOrderStatus }
+        }.sortedByDescending { it.createdAt }
+
+        ordersStatus?.text = when {
+            orders.isEmpty() -> "Пока нет заказов с товарами вашего магазина"
+            selectedOrderStatus != "ALL" ->
+                "${filteredOrders.size} из ${orders.size} заказов"
+            else -> "Всего заказов: ${orders.size}"
+        }
+
+        if (filteredOrders.isEmpty()) {
+            container.addView(TextView(requireContext()).apply {
+                text = "Заказов в этой категории нет"
+                textSize = 13f
+                setTextColor(themeColor(R.color.altyn_field_hint))
+                setPadding(0, dp(10), 0, dp(14))
+            })
+            return
+        }
+
+        filteredOrders.forEach { order ->
+            container.addView(createSellerOrderCard(order))
+        }
+    }
+
+    private fun createSellerOrderCard(order: Order): View {
+        val context = requireContext()
+
+        val card = MaterialCardView(context).apply {
+            radius = dp(16).toFloat()
+            cardElevation = dp(2).toFloat()
+            strokeWidth = dp(1)
+            strokeColor = themeColor(R.color.altyn_card_border)
+            setCardBackgroundColor(themeColor(R.color.altyn_card_white))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
+        }
+
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+
+        val statusText = when (order.status) {
+            "PENDING" -> "Ожидает подтверждения"
+            "PROCESSING" -> "Собирается"
+            "SHIPPED" -> "Передан в доставку"
+            "DELIVERED" -> "Доставлен"
+            "CANCELLED" -> "Отменён покупателем"
+            else -> order.status
+        }
+
+        content.addView(TextView(context).apply {
+            text = "Заказ ${order.orderId.take(10)}"
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(themeColor(R.color.altyn_graphite))
+        })
+
+        content.addView(TextView(context).apply {
+            text = statusText
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(
+                if (order.status == "CANCELLED")
+                    themeColor(R.color.altyn_warning)
+                else
+                    themeColor(R.color.altyn_forest_green)
+            )
+            setPadding(0, dp(5), 0, dp(8))
+        })
+
+        content.addView(TextView(context).apply {
+            text = order.items.joinToString("\n") {
+                "• ${it.name} × ${it.quantity} — ${formatMoney(it.price * it.quantity)} ₸"
+            }
+            textSize = 14f
+            setTextColor(themeColor(R.color.altyn_graphite))
+        })
+
+        content.addView(TextView(context).apply {
+            text = "Адрес: ${order.address}"
+            textSize = 13f
+            setTextColor(themeColor(R.color.altyn_field_hint))
+            setPadding(0, dp(8), 0, 0)
+        })
+
+        content.addView(TextView(context).apply {
+            text = "Сумма заказа: ${formatMoney(order.total)} ₸"
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(themeColor(R.color.altyn_forest_green))
+            setPadding(0, dp(8), 0, dp(4))
+        })
+
+        val nextStatus = when (order.status) {
+            "PENDING" -> "PROCESSING"
+            "PROCESSING" -> "SHIPPED"
+            "SHIPPED" -> "DELIVERED"
+            else -> null
+        }
+
+        val buttonText = when (order.status) {
+            "PENDING" -> "Принять заказ"
+            "PROCESSING" -> "Передать в доставку"
+            "SHIPPED" -> "Отметить доставленным"
+            else -> null
+        }
+
+        if (nextStatus != null && buttonText != null) {
+            val button = MaterialButton(context).apply {
+                text = buttonText
+                isAllCaps = false
+                setTextColor(themeColor(R.color.altyn_on_forest))
+                backgroundTintList =
+                    android.content.res.ColorStateList.valueOf(
+                        themeColor(R.color.altyn_forest_green)
+                    )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(46)
+                ).apply {
+                    topMargin = dp(10)
+                }
+
+                setOnClickListener {
+                    val uid = currentUserId ?: return@setOnClickListener
+                    isEnabled = false
+                    orderViewModel.updateSellerOrderStatus(
+                        sellerId = uid,
+                        orderId = order.orderId,
+                        newStatus = nextStatus
+                    )
+                }
+            }
+            content.addView(button)
+        }
+
+        card.setOnClickListener {
+            showSellerOrderDetails(order)
+        }
+
+        card.addView(content)
+        return card
+    }
+
+    private fun showSellerOrderDetails(order: Order) {
+        val context = requireContext()
+        val statusLabel = when (order.status) {
+            "PENDING" -> "Ожидает подтверждения"
+            "PROCESSING" -> "Собирается"
+            "SHIPPED" -> "В пути"
+            "DELIVERED" -> "Доставлен"
+            "CANCELLED" -> "Отменён"
+            else -> order.status
+        }
+
+        val details = buildString {
+            appendLine("Номер: ${order.orderId}")
+            appendLine("Статус: $statusLabel")
+            appendLine()
+            appendLine("Товары:")
+            order.items.forEach { item ->
+                appendLine("• ${item.name}")
+                appendLine("  ${item.quantity} × ${formatMoney(item.price)} ₸")
+            }
+            appendLine()
+            appendLine("Адрес доставки:")
+            appendLine(order.address)
+            appendLine()
+            append("Итого: ${formatMoney(order.total)} ₸")
+        }
+
+        AlertDialog.Builder(context)
+            .setTitle("Детали заказа")
+            .setMessage(details)
+            .setPositiveButton("Закрыть", null)
+            .show()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun formatMoney(value: Double): String =
+        "%,.0f".format(java.util.Locale.US, value).replace(',', ' ')
 
     private fun createProductCard(product: Product): View {
         val context = requireContext()

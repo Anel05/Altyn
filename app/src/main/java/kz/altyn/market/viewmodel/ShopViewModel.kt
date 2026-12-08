@@ -6,6 +6,11 @@ import androidx.lifecycle.viewModelScope
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.data.repository.ProductRepository
 import kz.altyn.market.data.repository.StoreRepository
+import kz.altyn.market.data.repository.CartRepository
+import kz.altyn.market.data.repository.OrderRepository
+import kz.altyn.market.data.model.CartItem
+import kz.altyn.market.data.model.Order
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +21,18 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ProductRepository()
     private val storeRepository = StoreRepository()
+    private val cartRepository = CartRepository()
+    private val orderRepository = OrderRepository()
+    private val auth = FirebaseAuth.getInstance()
+
+    private val _buyerOrders = MutableStateFlow<List<Order>>(emptyList())
+    val buyerOrders: StateFlow<List<Order>> = _buyerOrders
+
+    private val _ordersLoading = MutableStateFlow(false)
+    val ordersLoading: StateFlow<Boolean> = _ordersLoading
+
+    private val _ordersError = MutableStateFlow<String?>(null)
+    val ordersError: StateFlow<String?> = _ordersError
 
     private val preferences = application.getSharedPreferences(
         "altyn_shopping",
@@ -147,6 +164,60 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         cart.clear(); cartQuantities.clear(); saveCart()
         return id
     }
+    // Оформление заказа через Firestore (Firebase Spark, без Cloud Functions).
+    suspend fun checkoutWithFirestore(address: String): List<Order> {
+        require(address.isNotBlank()) { "Укажите адрес доставки" }
+        val userId = auth.currentUser?.uid
+            ?: throw IllegalStateException("Войдите в аккаунт")
+        require(cart.isNotEmpty()) { "Корзина пуста" }
+
+        val items = cart.map { product ->
+            val quantity = getCartQuantity(product)
+            require(product.firestoreId.isNotBlank()) {
+                "Товар ${product.name} не найден в Firestore"
+            }
+            require(quantity > 0 && quantity <= product.stock) {
+                "Недостаточно товара ${product.name} на складе"
+            }
+            CartItem(
+                productId = product.firestoreId,
+                sellerId = product.storeId,
+                storeId = product.storeId,
+                name = product.name,
+                price = product.price.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0,
+                quantity = quantity,
+                imageUrl = product.imageUrl.orEmpty()
+            )
+        }
+
+        // Перезаписываем корзину Firestore актуальным содержимым локальной корзины.
+        cartRepository.clearCart(userId)
+        items.forEach { cartRepository.addItem(userId, it) }
+
+        val created = orderRepository.createOrders(userId, address.trim())
+        cart.clear()
+        cartQuantities.clear()
+        saveCart()
+        loadBuyerOrders()
+        return created
+    }
+
+    suspend fun loadBuyerOrders() {
+        val userId = auth.currentUser?.uid
+            ?: throw IllegalStateException("Войдите в аккаунт")
+        _ordersLoading.value = true
+        _ordersError.value = null
+        try {
+            _buyerOrders.value = orderRepository.getBuyerOrders(userId)
+                .sortedByDescending { it.createdAt }
+        } catch (e: Exception) {
+            _ordersError.value = e.localizedMessage ?: "Не удалось загрузить заказы"
+            throw e
+        } finally {
+            _ordersLoading.value = false
+        }
+    }
+
     fun savedOrders(): List<List<String>> = preferences.getString("orders", "").orEmpty()
         .split("\n").filter(String::isNotBlank).map { it.split('|') }
 
