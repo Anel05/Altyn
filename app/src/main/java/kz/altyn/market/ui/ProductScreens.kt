@@ -125,9 +125,18 @@ private class LegacyProductDetailFragment : Fragment() {
 
 class SavedProductsFragment : Fragment() {
     private val model: ShopViewModel by activityViewModels()
-    override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, state: Bundle?): View = productListPage(
-        "Избранное", model.products.filter { it.id in model.favorites }, "Нажмите ♡ на карточке, чтобы сохранить понравившиеся товары."
-    ) { product -> model.toggleFavorite(product); (activity as? MainActivity)?.openFavorites() }
+    override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, state: Bundle?): View {
+        val page = basePage("Избранное")
+        val title = page.getChildAt(0) as? TextView
+        val header = row()
+        header.addView(action("‹", 44) { parentFragmentManager.popBackStack() })
+        header.addView(label("Избранное", 26, true).apply { setPadding(dp(8), 0, 0, dp(16)) })
+        page.removeView(title)
+        page.addView(header, 0)
+        val list = productListPage("", model.products.filter { it.id in model.favorites }, "Нажмите ♡ на карточке, чтобы сохранить понравившиеся товары.") { product -> model.toggleFavorite(product); (activity as? MainActivity)?.openFavorites() } as LinearLayout
+        while (list.childCount > 0) { val child = list.getChildAt(0); list.removeViewAt(0); if (child !is TextView || child.text.isNotBlank()) page.addView(child) }
+        return page
+    }
 }
 
 class CompareProductsFragment : Fragment() {
@@ -202,7 +211,7 @@ private fun Fragment.action(textValue: String, height: Int, click: () -> Unit) =
 private fun Fragment.rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
 private fun Fragment.pill() = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = dp(20).toFloat() }
 
-private fun productImage(category: String): Int = when (category) {
+internal fun productImage(category: String): Int = when (category) {
     "Красота" -> R.drawable.category_beauty
     "Дом", "Еда", "Для детей" -> R.drawable.category_home
     "Стиль", "Украшения", "Спорт" -> R.drawable.category_style

@@ -342,3 +342,33 @@ export const createOrders = onCall(
     }
   }
 );
+
+export const createReview = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to leave a review.");
+  const buyerId=request.auth.uid;
+  const {orderId,productId,rating,text}=request.data ?? {};
+  if(typeof orderId!=="string" || !orderId || typeof productId!=="string" || !productId ||
+    !Number.isInteger(rating) || rating<1 || rating>5 || typeof text!=="string" || !text.trim() || text.trim().length>2000) {
+    throw new HttpsError("invalid-argument","Provide an order, product, rating from 1 to 5, and review text.");
+  }
+  const orderRef=db.collection("orders").doc(orderId);
+  const productRef=db.collection("products").doc(productId);
+  const reviewId=`${orderId}_${productId}`;
+  const reviewRef=db.collection("reviews").doc(reviewId);
+  return db.runTransaction(async (tx)=>{
+    const [orderSnap,productSnap,reviewSnap]=await Promise.all([tx.get(orderRef),tx.get(productRef),tx.get(reviewRef)]);
+    if(!orderSnap.exists || orderSnap.get("buyerId")!==buyerId) throw new HttpsError("permission-denied","This order does not belong to you.");
+    if(orderSnap.get("status")!=="DELIVERED") throw new HttpsError("failed-precondition","You can review only delivered orders.");
+    const items=orderSnap.get("items") as Array<{productId?:string}>;
+    if(!Array.isArray(items) || !items.some(item=>item.productId===productId)) throw new HttpsError("failed-precondition","The product is not part of this order.");
+    if(!productSnap.exists) throw new HttpsError("not-found","Product not found.");
+    if(reviewSnap.exists) throw new HttpsError("already-exists","You already reviewed this product for this order.");
+    const previousAverage=Number(productSnap.get("rating") ?? 0);
+    const previousCount=Number(productSnap.get("reviewCount") ?? 0);
+    const count=previousCount+1;
+    const average=((previousAverage*previousCount)+rating)/count;
+    tx.create(reviewRef,{reviewId,orderId,productId,buyerId,rating,text:text.trim(),createdAt:Date.now()});
+    tx.update(productRef,{rating:average,reviewCount:count});
+    return {reviewId,rating:average,reviewCount:count};
+  });
+});

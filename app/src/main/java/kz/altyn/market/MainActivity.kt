@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun openFavorites() = openUtilityScreen(SavedProductsFragment(), "favorites")
+    fun openCheckout() = openUtilityScreen(kz.altyn.market.ui.CheckoutFragment(), "checkout")
 
     fun openCompare() = openUtilityScreen(CompareProductsFragment(), "compare")
 

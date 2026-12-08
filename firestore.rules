@@ -219,5 +219,11 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // Отзыв создаётся серверной функцией после проверки доставленного заказа.
+    match /reviews/{reviewId} {
+      allow read: if isSignedIn() && resource.data.buyerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
   }
 }

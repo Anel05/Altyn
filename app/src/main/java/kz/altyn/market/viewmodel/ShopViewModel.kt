@@ -126,6 +126,37 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     fun isInCart(product: ShopProduct): Boolean = cart.any { cartKey(it) == cartKey(product) }
     fun getCartQuantity(product: ShopProduct): Int = cartQuantities[cartKey(product)] ?: 0
     fun getCartItemCount(): Int = cart.sumOf { getCartQuantity(it) }
+    fun changeCartQuantity(product: ShopProduct, quantity: Int): Boolean {
+        if (quantity < 1 || quantity > product.stock) return false
+        cartQuantities[cartKey(product)] = quantity
+        saveCart()
+        return true
+    }
+    fun cartTotal(): Long = cart.sumOf { product ->
+        val amount = product.price.filter { it.isDigit() }.toLongOrNull() ?: 0L
+        amount * getCartQuantity(product)
+    }
+    fun checkout(address: String, delivery: String, payment: String): String? {
+        if (cart.isEmpty() || address.isBlank() || cart.any { getCartQuantity(it) > it.stock }) return null
+        val orders = preferences.getString("orders", "").orEmpty().split("\n").filter(String::isNotBlank).toMutableList()
+        val id = "AL${System.currentTimeMillis().toString().takeLast(8)}"
+        orders.add(0, listOf(id, System.currentTimeMillis(), cartTotal(), address, delivery, payment,
+            cart.joinToString("; ") { "${it.name} ×${getCartQuantity(it)}" }, "Принят",
+            cart.joinToString(",") { it.id.toString() }).joinToString("|"))
+        preferences.edit().putString("orders", orders.joinToString("\n")).apply()
+        cart.clear(); cartQuantities.clear(); saveCart()
+        return id
+    }
+    fun savedOrders(): List<List<String>> = preferences.getString("orders", "").orEmpty()
+        .split("\n").filter(String::isNotBlank).map { it.split('|') }
+
+    fun markOrderCompleted(orderId: String) {
+        val orders = savedOrders().map { fields ->
+            if (fields.size >= 8 && fields[0] == orderId) fields.toMutableList().also { it[7] = "Доставлен" }
+            else fields
+        }
+        preferences.edit().putString("orders", orders.joinToString("\n") { it.joinToString("|") }).apply()
+    }
 
     fun removeFromCart(product: ShopProduct) {
         cart.removeAll { cartKey(it) == cartKey(product) }

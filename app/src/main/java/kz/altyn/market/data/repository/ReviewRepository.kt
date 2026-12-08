@@ -1,11 +1,14 @@
 package kz.altyn.market.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.functions.FirebaseFunctions
+import kotlinx.coroutines.tasks.await
 import kz.altyn.market.data.model.Order
 import kz.altyn.market.data.model.Review
 
 class ReviewRepository(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("me-central2")
 ) {
     private val reviewsCollection = firestore.collection("reviews")
     private val ordersCollection = firestore.collection("orders")
@@ -17,34 +20,15 @@ class ReviewRepository(
         require(review.rating in 1..5) { "Rating must be between 1 and 5" }
         require(review.text.isNotBlank()) { "Review text cannot be empty" }
 
-        val reviewId = "${review.orderId}_${review.productId}"
-        val reviewReference = reviewsCollection.document(reviewId)
-        val orderReference = ordersCollection.document(review.orderId)
-
-        return firestore.runTransaction { transaction ->
-            val orderSnapshot = transaction.get(orderReference)
-            val order = orderSnapshot.toObject(Order::class.java)
-                ?: throw IllegalStateException("Order not found")
-
-            if (order.buyerId != review.buyerId) {
-                throw IllegalStateException("You cannot review another user's order")
-            }
-            if (order.status != "DELIVERED") {
-                throw IllegalStateException("You can review only delivered orders")
-            }
-            if (order.items.none { it.productId == review.productId }) {
-                throw IllegalStateException("This product does not belong to the order")
-            }
-            if (transaction.get(reviewReference).exists()) {
-                throw IllegalStateException("You have already reviewed this product")
-            }
-
-            transaction.set(
-                reviewReference,
-                review.copy(reviewId = reviewId, createdAt = System.currentTimeMillis())
-            )
-            reviewId
-        }.awaitHandled("adding product review")
+        val result = functions.getHttpsCallable("createReview").call(mapOf(
+            "orderId" to review.orderId,
+            "productId" to review.productId,
+            "rating" to review.rating,
+            "text" to review.text.trim()
+        )).await()
+        @Suppress("UNCHECKED_CAST")
+        val payload = result.data as? Map<String, Any?>
+        return payload?.get("reviewId") as? String ?: "${review.orderId}_${review.productId}"
     }
 
     suspend fun getProductReviews(productId: String): List<Review> {

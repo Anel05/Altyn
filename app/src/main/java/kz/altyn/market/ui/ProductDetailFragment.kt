@@ -205,7 +205,14 @@ class ProductDetailFragment : Fragment() {
         page.addView(MaterialButton(ctx).apply {
             text = "Купить сейчас"; backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.altyn_forest_green)); setTextColor(ContextCompat.getColor(ctx, R.color.altyn_on_forest)); cornerRadius = ctx.dp(40)
             layoutParams = LinearLayout.LayoutParams(-1, ctx.dp(58)).apply { bottomMargin = ctx.dp(23) }
-            setOnClickListener { Toast.makeText(ctx, "Оформление заказа будет доступно позже", Toast.LENGTH_SHORT).show() }
+            setOnClickListener {
+                if (!model.addToCart(product, quantity)) {
+                    Toast.makeText(ctx, "Доступно на складе: $availableToAdd шт.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                (activity as? MainActivity)?.refreshCartBadge()
+                (activity as? MainActivity)?.openCheckout()
+            }
         })
 
         page.addView(label("Описание", 22, true).apply { setPadding(0, 0, 0, ctx.dp(7)) })

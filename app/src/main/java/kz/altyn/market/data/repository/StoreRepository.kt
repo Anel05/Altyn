@@ -69,6 +69,11 @@ class StoreRepository(
         return document.toObject(Store::class.java)
     }
 
+    suspend fun getPublicStores(): List<Store> = storesCollection.get()
+        .awaitHandled("loading public stores")
+        .documents.mapNotNull { it.toObject(Store::class.java) }
+        .filter { it.name.isNotBlank() }
+
     suspend fun getStoreByOwnerId(ownerId: String): Store? {
         val currentUserId = getCurrentUserId()
 

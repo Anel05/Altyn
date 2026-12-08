@@ -21,6 +21,20 @@
             android:textSize="28sp"
             android:textStyle="bold" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/profile_settings"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent" android:layout_height="52dp"
+            android:gravity="start|center_vertical" android:text="Настройки и адреса"
+            android:textAllCaps="false" android:textColor="#263D30" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/profile_about"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent" android:layout_height="52dp"
+            android:gravity="start|center_vertical" android:text="О приложении"
+            android:textAllCaps="false" android:textColor="#263D30" />
+
         <TextView
             android:id="@+id/profile_name"
             android:layout_width="match_parent"

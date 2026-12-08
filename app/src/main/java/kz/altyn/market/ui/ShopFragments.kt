@@ -32,6 +32,8 @@ import kz.altyn.market.R
 import kz.altyn.market.data.ShopData
 import kz.altyn.market.data.ShopProduct
 import kz.altyn.market.viewmodel.ShopViewModel
+import kz.altyn.market.data.repository.StoreRepository
+import kz.altyn.market.data.model.Store
 
 private fun normalizeSearchText(value: String): String =
     value.lowercase(java.util.Locale.ROOT)
@@ -78,11 +80,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         val host = activity as? MainActivity ?: return
 
-        view.findViewById<MaterialButton>(R.id.profile_button)
-            .setOnClickListener {
-                openProfileOrAuth(host)
-            }
-
         view.findViewById<View>(R.id.shortcut_profile)
             .setOnClickListener {
                 openProfileOrAuth(host)
@@ -103,15 +100,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 host.openFavorites()
             }
 
-        view.findViewById<View>(R.id.shortcut_notifications)
-            .setOnClickListener {
-                Toast.makeText(
-                    requireContext(),
-                    "Уведомления появятся здесь",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-
         view.findViewById<View>(R.id.open_home_search)
             .setOnClickListener {
                 host.openSearch()
@@ -128,6 +116,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         )
 
         populateHomeCategories(view, host)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val stores=runCatching { StoreRepository().getPublicStores() }.getOrDefault(emptyList())
+            populateBuyerStores(view,stores)
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -184,6 +176,25 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             "Новинки",
             products.reversed().take(4)
         )
+    }
+
+    private fun populateBuyerStores(root:View, stores:List<Store>) {
+        val holder=root.findViewById<LinearLayout>(R.id.buyer_stores)
+        holder.removeAllViews()
+        if(stores.isEmpty()) return
+        val title=TextView(requireContext()).apply { text="Магазины наших авторов"; textSize=20f; setTextColor(color(R.color.altyn_graphite)); typeface=android.graphics.Typeface.DEFAULT_BOLD; setPadding(dp(22),dp(20),dp(22),dp(8)) }
+        holder.addView(title)
+        stores.forEach { store ->
+            val card=MaterialCardView(requireContext()).apply { radius=dp(20).toFloat(); cardElevation=0f; strokeWidth=dp(1); strokeColor=color(R.color.altyn_card_border); setCardBackgroundColor(color(R.color.altyn_card_white)); layoutParams=LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(18),dp(5),dp(18),dp(7)) } }
+            val row=LinearLayout(requireContext()).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(dp(14),dp(12),dp(14),dp(12)) }
+            val avatar=TextView(requireContext()).apply { text=store.name.take(1).uppercase(); gravity=android.view.Gravity.CENTER; textSize=20f; setTextColor(color(R.color.altyn_forest_green)); background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(0xFFE6EEE5.toInt()) }; layoutParams=LinearLayout.LayoutParams(dp(46),dp(46)) }
+            val info=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(12),0,0,0); layoutParams=LinearLayout.LayoutParams(0,-2,1f) }
+            info.addView(TextView(requireContext()).apply { text=store.name; textSize=16f; typeface=android.graphics.Typeface.DEFAULT_BOLD; setTextColor(color(R.color.altyn_graphite)) })
+            info.addView(TextView(requireContext()).apply { text=store.description.ifBlank { "Локальный магазин Altyn" }; maxLines=2; textSize=12f; setTextColor(color(R.color.altyn_field_hint)) })
+            row.addView(avatar); row.addView(info); row.addView(TextView(requireContext()).apply { text="✧"; textSize=21f; setTextColor(color(R.color.altyn_sage_green)) })
+            row.setOnClickListener { (activity as? MainActivity)?.openSearch(store.name) }
+            card.addView(row); holder.addView(card)
+        }
     }
 
     private fun populateHomeCategories(
@@ -391,6 +402,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             })
 
             content.addView(top)
+            store.setOnClickListener { (activity as? MainActivity)?.openSearch(brand) }
+            top.setOnClickListener { (activity as? MainActivity)?.openSearch(brand) }
 
             val strip = HorizontalScrollView(requireContext()).apply {
                 isHorizontalScrollBarEnabled = false
@@ -409,45 +422,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             strip.addView(tiles)
             content.addView(strip)
 
-            val footer = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(10), 0, dp(1))
-
-                setOnClickListener {
-                    (activity as? MainActivity)?.openSearch(brand)
-                }
-            }
-
-            footer.addView(TextView(requireContext()).apply {
-                text = "Смотреть магазин"
-                textSize = 21f
-                setTextColor(color(R.color.altyn_graphite))
-                typeface = android.graphics.Typeface.create(
-                    "sans-serif",
-                    android.graphics.Typeface.BOLD
-                )
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            })
-
-            footer.addView(TextView(requireContext()).apply {
-                text = "→"
-                textSize = 23f
-                gravity = android.view.Gravity.CENTER
-                setTextColor(color(R.color.altyn_graphite))
-
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.argb(38, 31, 46, 39))
-                }
-
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(48),
-                    dp(48)
-                )
-            })
-
-            content.addView(footer)
             store.addView(content)
             holder.addView(store)
         }
@@ -1030,8 +1004,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 maxPrice = Int.MAX_VALUE
                 minRating = 0.0
                 sortMode = 0
-
-                render(edit.text?.toString().orEmpty())
+                // Clear the query as well as filters and sorting.
+                edit.text?.clear()
+                render("")
             }
 
         view.findViewById<View>(R.id.search_camera)
@@ -1125,7 +1100,7 @@ class BagFragment : Fragment(R.layout.fragment_bag) {
             R.id.continue_shopping
         )
 
-        val items = view.findViewById<GridLayout>(
+        val items = view.findViewById<LinearLayout>(
             R.id.bag_cart_items
         )
 
@@ -1142,44 +1117,22 @@ class BagFragment : Fragment(R.layout.fragment_bag) {
             "В корзине ${model.getCartItemCount()} товара"
 
         model.cart.forEach { product ->
-            val card = layoutInflater.inflate(
-                R.layout.item_product,
-                items,
-                false
-            )
-
-            bindProduct(card, product, model)
-
-            card.findViewById<MaterialButton>(
-                R.id.product_add
-            ).apply {
-                visibility = View.VISIBLE
-                text = "Убрать"
-
-                setOnClickListener {
-                    model.removeFromCart(product)
-
-                    host.refreshCartBadge()
-
-                    parentFragmentManager.commit {
-                        replace(
-                            R.id.fragment_container,
-                            BagFragment()
-                        )
-                    }
-                }
-            }
-
-            val params = GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED, 1f),
-                GridLayout.spec(GridLayout.UNDEFINED)
-            ).apply {
-                width = 0
-                setMargins(dp(2), dp(3), dp(2), dp(3))
-            }
-
-            card.layoutParams = params
-            items.addView(card)
+            val card = MaterialCardView(requireContext()).apply { radius = dp(18).toFloat(); cardElevation = 0f; setCardBackgroundColor(Color.WHITE); strokeWidth = dp(1); strokeColor = Color.rgb(231,226,216); layoutParams = LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) } }
+            val row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(10),dp(10),dp(10),dp(10)) }
+            val image = ImageView(requireContext()).apply { scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams(dp(92),dp(105)); background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.rgb(239,232,220)) }; clipToOutline = true }
+            if (product.imageUrl.isNullOrBlank()) CatalogImageLoader.into(image, productImage(product.category)) else ProductImageLoader.load(image, product.imageUrl)
+            row.addView(image)
+            val details = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12),0,0,0); layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
+            details.addView(TextView(requireContext()).apply { text = product.brand; textSize = 11f; setTextColor(Color.GRAY) })
+            details.addView(TextView(requireContext()).apply { text = product.name; textSize = 15f; maxLines=2; setTextColor(Color.rgb(38,61,48)) })
+            details.addView(TextView(requireContext()).apply { text = product.price; textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(Color.rgb(38,61,48)); setPadding(0,dp(5),0,dp(5)) })
+            val controls = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            fun qtyButton(textValue:String, callback:()->Unit) = TextView(requireContext()).apply { text=textValue; gravity=android.view.Gravity.CENTER; textSize=18f; setTextColor(Color.rgb(31,77,58)); layoutParams=LinearLayout.LayoutParams(dp(34),dp(34)); background=GradientDrawable().apply { cornerRadius=dp(17).toFloat(); setColor(Color.rgb(239,244,238)) }; setOnClickListener { callback() } }
+            controls.addView(qtyButton("−") { val q=model.getCartQuantity(product); if(q<=1) model.removeFromCart(product) else model.changeCartQuantity(product,q-1); host.navigateToTab(R.id.nav_bag) })
+            controls.addView(TextView(requireContext()).apply { text="${model.getCartQuantity(product)}"; gravity=android.view.Gravity.CENTER; layoutParams=LinearLayout.LayoutParams(dp(34),-2) })
+            controls.addView(qtyButton("+") { if(model.changeCartQuantity(product,model.getCartQuantity(product)+1)) host.navigateToTab(R.id.nav_bag) else Toast.makeText(context,"Доступно ${product.stock} шт.",Toast.LENGTH_SHORT).show() })
+            controls.addView(TextView(requireContext()).apply { text="Убрать"; textSize=11f; setTextColor(Color.rgb(163,75,67)); setPadding(dp(8),0,0,0); setOnClickListener { model.removeFromCart(product); host.navigateToTab(R.id.nav_bag) } })
+            details.addView(controls); row.addView(details); card.addView(row); items.addView(card)
         }
 
         continueButton.setOnClickListener {
@@ -1189,12 +1142,9 @@ class BagFragment : Fragment(R.layout.fragment_bag) {
         view.findViewById<MaterialButton>(
             R.id.bag_checkout
         ).setOnClickListener {
-            Toast.makeText(
-                requireContext(),
-                "Оформление заказа скоро появится",
-                Toast.LENGTH_SHORT
-            ).show()
+            host.openCheckout()
         }
+        view.findViewById<TextView>(R.id.bag_count).text = "В корзине ${model.getCartItemCount()} товара · Итого ${"%,d".format(java.util.Locale.US, model.cartTotal()).replace(',', ' ')} ₸"
     }
 }
 
@@ -1359,11 +1309,3 @@ private fun Fragment.dp(value: Int): Int {
     return (value * resources.displayMetrics.density).toInt()
 }
 
-private fun productImage(category: String): Int {
-    return when (category) {
-        "Красота" -> R.drawable.category_beauty
-        "Дом", "Еда", "Для детей" -> R.drawable.category_home
-        "Стиль", "Украшения", "Спорт" -> R.drawable.category_style
-        else -> R.drawable.category_gifts
-    }
-}
