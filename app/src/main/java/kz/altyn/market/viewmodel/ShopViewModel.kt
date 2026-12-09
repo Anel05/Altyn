@@ -88,10 +88,14 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { storeRepository.getPublicStoreById(id) }.getOrNull()
                 }
 
-                val remoteProducts = firestoreProducts.map { product ->
+                val remoteProducts = firestoreProducts.mapNotNull { product ->
+                    val store = stores[product.storeId]
+                        ?.takeIf { it.name.isNotBlank() }
+                        ?: return@mapNotNull null
+
                     ShopProduct(
                         id = product.productId.hashCode(),
-                        brand = stores[product.storeId]?.name.orEmpty().ifBlank { "Магазин" },
+                        brand = store.name,
                         name = product.name,
                         price = formatPrice(product.price),
                         emoji = categoryEmoji(categoryLabel(product.categoryId)),
@@ -102,12 +106,18 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                         imageUrl = product.images.firstOrNull(),
                         imageUrls = product.images,
                         storeId = product.storeId,
-                        storeLogoUrl = stores[product.storeId]?.logoUrl.orEmpty(),
-                        rating = product.rating.takeIf { it > 0.0 } ?: 4.7,
+                        storeLogoUrl = store.logoUrl,
+                        rating = product.rating,
+                        reviewCount = product.reviewCount,
+                        orderCount = product.orderCount,
+                        createdAt = product.createdAt,
+                        storeRating = store.rating,
+                        storeReviewCount = store.reviewCount,
                         oldPrice = product.oldPrice?.let(::formatPrice),
                         description = product.description,
-                        seller = stores[product.storeId]?.name.orEmpty().ifBlank { "Магазин" },
-                        stock = product.stock
+                        seller = store.name,
+                        stock = product.stock,
+                        isNew = product.createdAt > 0L && System.currentTimeMillis() - product.createdAt <= 30L * 24 * 60 * 60 * 1000
                     )
                 }
                 // Покупательский каталог содержит только товары из Firestore.
@@ -126,6 +136,24 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                 _isLoading.value = false
             }
         }
+    }
+
+    fun recommendedProducts(source: List<ShopProduct> = products): List<ShopProduct> {
+        if (source.isEmpty()) return emptyList()
+
+        val signedIn = auth.currentUser != null
+        val history = if (signedIn) _buyerOrders.value else emptyList()
+        val savedIds = if (signedIn) favorites.toSet() else emptySet()
+        if (history.isEmpty() && savedIds.isEmpty()) return source.shuffled()
+
+        val orderedIds = history.flatMap { order -> order.items.map { it.productId } }.toSet()
+        val interacted = source.filter { it.firestoreId in orderedIds || it.id in savedIds }
+        val categoryCounts = interacted.groupingBy { it.category }.eachCount()
+        return source.sortedWith(
+            compareByDescending<ShopProduct> { categoryCounts[it.category] ?: 0 }
+                .thenByDescending { it.orderCount }
+                .thenByDescending { it.createdAt }
+        )
     }
 
     // Корзина
@@ -199,6 +227,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         cartQuantities.clear()
         saveCart()
         loadBuyerOrders()
+        loadProducts()
         return created
     }
 
@@ -207,6 +236,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
             ?: throw IllegalStateException("Войдите в аккаунт")
         _ordersLoading.value = true
         _ordersError.value = null
+        _buyerOrders.value = emptyList()
         try {
             _buyerOrders.value = orderRepository.getBuyerOrders(userId)
                 .sortedByDescending { it.createdAt }

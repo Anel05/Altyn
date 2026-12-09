@@ -44,10 +44,8 @@ private class LegacyProductDetailFragment : Fragment() {
         top.addView(action("‹", 48) { parentFragmentManager.popBackStack() })
         top.addView(label("Товар", 19, true).apply { gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         val favorite = action(if (product.id in model.favorites) "♥" else "♡", 48) {}
-        favorite.setOnClickListener {
-            val saved = model.toggleFavorite(product)
-            favorite.text = if (saved) "♥" else "♡"
-        }
+        styleFavoriteButton(favorite, product.id in model.favorites)
+        favorite.setOnClickListener { styleFavoriteButton(favorite, model.toggleFavorite(product)) }
         top.addView(favorite)
         page.addView(top)
         val gallery = FrameLayout(requireContext()).apply {
@@ -56,22 +54,29 @@ private class LegacyProductDetailFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(340)).apply { topMargin = dp(16) }
         }
         val photo = ImageView(requireContext()).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = product.name }
-        val galleryImages = listOf(productImage(product.category), R.drawable.category_style, R.drawable.category_home)
+        val galleryImages = product.imageUrls.filter(String::isNotBlank)
+            .ifEmpty { listOfNotNull(product.imageUrl?.takeIf(String::isNotBlank)) }
         var galleryIndex = 0
-        CatalogImageLoader.into(photo, galleryImages[galleryIndex])
+        if (galleryImages.isNotEmpty()) ProductImageLoader.load(photo, galleryImages[galleryIndex])
         gallery.addView(photo, FrameLayout.LayoutParams(-1, -1))
-        val galleryIndicator = label("1 / ${galleryImages.size}", 12, true).apply {
+        if (galleryImages.isEmpty()) {
+            gallery.addView(label("Фото продавца появится здесь", 14, false).apply {
+                gravity = Gravity.CENTER
+                setTextColor(muted)
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
+        val galleryIndicator = if (galleryImages.size > 1) label("1 / ${galleryImages.size}", 12, true).apply {
             setTextColor(Color.WHITE); background = pill(); setPadding(dp(12), dp(7), dp(12), dp(7))
             layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) }
-        }
-        gallery.addView(galleryIndicator)
+        } else null
+        galleryIndicator?.let { gallery.addView(it) }
         val swipe = android.view.GestureDetector(requireContext(), object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(event: android.view.MotionEvent) = true
             override fun onFling(start: android.view.MotionEvent?, end: android.view.MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (start != null && kotlin.math.abs(start.x - end.x) > requireContext().dp(45) && kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY)) {
+                if (start != null && galleryImages.size > 1 && kotlin.math.abs(start.x - end.x) > requireContext().dp(45) && kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY)) {
                     galleryIndex = (galleryIndex + if (start.x > end.x) 1 else galleryImages.lastIndex).rem(galleryImages.size)
-                    CatalogImageLoader.into(photo, galleryImages[galleryIndex])
-                    galleryIndicator.text = "${galleryIndex + 1} / ${galleryImages.size}"
+                    ProductImageLoader.load(photo, galleryImages[galleryIndex])
+                    galleryIndicator?.text = "${galleryIndex + 1} / ${galleryImages.size}"
                     return true
                 }
                 return false
@@ -81,7 +86,7 @@ private class LegacyProductDetailFragment : Fragment() {
         page.addView(gallery)
         page.addView(label(product.brand, 12, true).apply { setTextColor(muted); setPadding(0, dp(19), 0, dp(4)) })
         page.addView(label(product.name, 25, true))
-        page.addView(label("★ ${product.rating}   ·   24 отзыва", 15, false).apply { setTextColor(Color.rgb(185, 145, 40)); setPadding(0, dp(8), 0, dp(13)) })
+        page.addView(label(productRatingSummary(product), 15, false).apply { setTextColor(if (product.reviewCount > 0) Color.rgb(185, 145, 40) else muted); setPadding(0, dp(8), 0, dp(13)) })
         val prices = row()
         prices.addView(label(product.price, 24, true).apply { setTextColor(forest) })
         product.oldPrice?.let { prices.addView(label("  $it", 15, false).apply { paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG; setTextColor(muted); gravity = Gravity.CENTER_VERTICAL }) }
@@ -155,8 +160,9 @@ class CompareProductsFragment : Fragment() {
                     background = rounded(Color.WHITE, 20)
                 }
                 val image = ImageView(requireContext()).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = product.name; layoutParams = LinearLayout.LayoutParams(-1, dp(155)) }
-                CatalogImageLoader.into(image, productImage(product.category)); col.addView(image)
-                listOf(product.name to true, "Цена   ${product.price}" to true, "Рейтинг   ★ ${product.rating}" to false, "Категория   ${product.category}" to false, "Продавец   ${product.seller}" to false, "Остаток   ${product.stock} шт." to false).forEach { (value, bold) ->
+                product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(image, it) }
+                col.addView(image)
+                listOf(product.name to true, "Цена   ${product.price}" to true, "Рейтинг   ${productRatingSummary(product)}" to false, "Категория   ${product.category}" to false, "Продавец   ${product.seller}" to false, "Остаток   ${product.stock} шт." to false).forEach { (value, bold) ->
                     col.addView(label(value, if (bold) 14 else 12, bold).apply { setPadding(0, dp(9), 0, dp(3)) })
                 }
                 col.addView(action("Убрать из сравнения", 42) { model.removeFromCompare(product); (activity as? MainActivity)?.openCompare() })
@@ -177,11 +183,18 @@ private fun Fragment.productListPage(title: String, products: List<ShopProduct>,
             val card = layoutInflater.inflate(R.layout.item_product, gridRow, false)
             val art = card.findViewById<FrameLayout>(R.id.product_art)
             val photo = card.findViewById<ImageView>(R.id.product_photo)
-            CatalogImageLoader.into(photo, productImage(product.category))
+            product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(photo, it) }
             card.findViewById<TextView>(R.id.product_brand).text = product.brand
             card.findViewById<TextView>(R.id.product_name).text = product.name
+            card.findViewById<TextView>(R.id.product_rating).apply {
+                text = productRatingSummary(product)
+                setTextColor(if (product.reviewCount > 0) ContextCompat.getColor(requireContext(), R.color.altyn_gold) else muted)
+            }
             card.findViewById<TextView>(R.id.product_price).text = product.price
-            card.findViewById<TextView>(R.id.product_favorite).apply { text = "♥"; setOnClickListener { onFavorite(product) } }
+            card.findViewById<TextView>(R.id.product_favorite).apply {
+                styleFavoriteButton(this, true)
+                setOnClickListener { onFavorite(product) }
+            }
             card.findViewById<MaterialButton>(R.id.product_add).apply { visibility = View.VISIBLE; text = "Подробнее"; setOnClickListener { (activity as? MainActivity)?.openProduct(product.id) } }
             card.setOnClickListener { (activity as? MainActivity)?.openProduct(product.id) }
             gridRow.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
@@ -211,9 +224,3 @@ private fun Fragment.action(textValue: String, height: Int, click: () -> Unit) =
 private fun Fragment.rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
 private fun Fragment.pill() = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = dp(20).toFloat() }
 
-internal fun productImage(category: String): Int = when (category) {
-    "Красота" -> R.drawable.category_beauty
-    "Дом", "Еда", "Для детей" -> R.drawable.category_home
-    "Стиль", "Украшения", "Спорт" -> R.drawable.category_style
-    else -> R.drawable.category_gifts
-}

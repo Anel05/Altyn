@@ -8,17 +8,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kz.altyn.market.data.model.Review
 import kz.altyn.market.data.repository.ReviewRepository
+import kz.altyn.market.data.repository.ProductRepository
 
 data class ReviewUiState(
     val isLoading: Boolean = false,
     val reviews: List<Review> = emptyList(),
     val averageRating: Double = 0.0,
+    val reviewCount: Int = 0,
     val error: String? = null,
     val isSuccess: Boolean = false
 )
 
 class ReviewViewModel(
-    private val repository: ReviewRepository = ReviewRepository()
+    private val repository: ReviewRepository = ReviewRepository(),
+    private val products: ProductRepository = ProductRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReviewUiState())
@@ -32,17 +35,12 @@ class ReviewViewModel(
             )
 
             try {
-                val reviews = repository.getProductReviews(productId)
-
-                val averageRating = if (reviews.isEmpty()) {
-                    0.0
-                } else {
-                    reviews.map { it.rating }.average()
-                }
+                val product = products.getProductById(productId)
+                    ?: throw IllegalStateException("Product is not available")
 
                 _uiState.value = ReviewUiState(
-                    reviews = reviews,
-                    averageRating = averageRating
+                    averageRating = product.rating,
+                    reviewCount = product.reviewCount
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -63,18 +61,12 @@ class ReviewViewModel(
             try {
                 repository.addReview(review)
 
-                val reviews =
-                    repository.getProductReviews(review.productId)
-
-                val averageRating = if (reviews.isEmpty()) {
-                    0.0
-                } else {
-                    reviews.map { it.rating }.average()
-                }
+                val product = products.getProductById(review.productId)
+                    ?: throw IllegalStateException("Product is not available")
 
                 _uiState.value = ReviewUiState(
-                    reviews = reviews,
-                    averageRating = averageRating,
+                    averageRating = product.rating,
+                    reviewCount = product.reviewCount,
                     isSuccess = true
                 )
             } catch (e: CancellationException) {

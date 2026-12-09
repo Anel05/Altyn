@@ -49,14 +49,16 @@ class ProductDetailFragment : Fragment() {
         val storeInitial = label(product.seller.take(1).ifBlank { "М" }, 18, true).apply { gravity = Gravity.CENTER; setTextColor(ContextCompat.getColor(ctx, R.color.altyn_forest_green)) }
         storeAvatar.addView(storeInitial, FrameLayout.LayoutParams(-1, -1))
         if (product.storeLogoUrl.isNotBlank()) {
-            val logo = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = "Логотип ${product.seller}"; setBackground(oval(card, ContextCompat.getColor(ctx, R.color.altyn_card_border))) }
+            val logo = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = "Логотип ${product.seller}"; setBackground(oval(card, ContextCompat.getColor(ctx, R.color.altyn_card_border))); visibility = View.GONE }
             storeAvatar.addView(logo, FrameLayout.LayoutParams(-1, -1))
-            ProductImageLoader.load(logo, product.storeLogoUrl)
+            ProductImageLoader.load(logo, product.storeLogoUrl) { loaded ->
+                logo.visibility = if (loaded) View.VISIBLE else View.GONE
+            }
         }
         sellerHeader.addView(storeAvatar)
         val sellerCopy = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         sellerCopy.addView(label(product.seller, 17, true))
-        sellerCopy.addView(label("${product.rating} ★  ·  ${if (product.rating >= 4.8) "630K" else "148"} отзывов", 13, true).apply { setTextColor(muted); setPadding(0, ctx.dp(2), 0, 0) })
+        sellerCopy.addView(label(productRatingSummary(product), 13, true).apply { setTextColor(muted); setPadding(0, ctx.dp(2), 0, 0) })
         sellerHeader.addView(sellerCopy)
         sellerHeader.addView(label("•••", 20, true).apply { setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(3), ctx.dp(8)) })
         page.addView(sellerHeader)
@@ -69,19 +71,25 @@ class ProductDetailFragment : Fragment() {
         }
         val image = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = product.name }
         val nextImage = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = product.name; visibility = View.GONE }
-        val photos = product.imageUrls.filter(String::isNotBlank).ifEmpty { listOfNotNull(product.imageUrl?.takeIf(String::isNotBlank)) }
-        val hasSellerPhotos = photos.isNotEmpty()
-        val galleryItems: List<String?> = if (hasSellerPhotos) photos else listOf(detailProductImage(product.category).toString())
+        val galleryItems = product.imageUrls.filter(String::isNotBlank)
+            .ifEmpty { listOfNotNull(product.imageUrl?.takeIf(String::isNotBlank)) }
+        val hasSellerPhotos = galleryItems.isNotEmpty()
         var photoIndex = 0
         var animating = false
+        val placeholder = label("Фото продавца появится здесь", 14, false).apply {
+            gravity = Gravity.CENTER
+            setTextColor(muted)
+            visibility = if (hasSellerPhotos) View.GONE else View.VISIBLE
+        }
         fun showPhoto(index: Int, animate: Boolean = false, direction: Float = 1f) {
             val target = if (image.visibility == View.VISIBLE) nextImage else image
             target.animate().cancel()
             target.translationX = if (animate) direction * ctx.dp(24).toFloat() else 0f
             target.alpha = if (animate) 0.65f else 1f
             fun finish(loaded: Boolean) {
+                placeholder.visibility = if (loaded) View.GONE else View.VISIBLE
                 if (!loaded || !animate) {
-                    target.visibility = View.VISIBLE
+                    target.visibility = if (loaded) View.VISIBLE else View.GONE
                     target.alpha = 1f
                     target.translationX = 0f
                     if (animate) {
@@ -102,23 +110,19 @@ class ProductDetailFragment : Fragment() {
                 }.start()
                 outgoing.animate().translationX(-direction * ctx.dp(20).toFloat()).alpha(0.55f).setDuration(190).start()
             }
-            if (hasSellerPhotos) {
-                ProductImageLoader.load(target, galleryItems[index], resizeParentToPhoto = true, maxParentHeightDp = 420) { loaded ->
-                    finish(loaded)
-                }
-            } else {
-                CatalogImageLoader.into(target, galleryItems[index]?.toIntOrNull() ?: detailProductImage(product.category))
-                finish(true)
+            ProductImageLoader.load(target, galleryItems[index], resizeParentToPhoto = true, maxParentHeightDp = 420) { loaded ->
+                finish(loaded)
             }
         }
         gallery.addView(image, FrameLayout.LayoutParams(-1, -1))
         gallery.addView(nextImage, FrameLayout.LayoutParams(-1, -1))
-        showPhoto(photoIndex)
-        val indicator = label("1 / ${galleryItems.size}", 12, true).apply {
+        gallery.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+        if (hasSellerPhotos) showPhoto(photoIndex)
+        val indicator = if (galleryItems.size > 1) label("1 / ${galleryItems.size}", 12, true).apply {
             setTextColor(Color.WHITE); background = pill(); setPadding(ctx.dp(12), ctx.dp(7), ctx.dp(12), ctx.dp(7))
             layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ctx.dp(13) }
-        }
-        gallery.addView(indicator)
+        } else null
+        indicator?.let { gallery.addView(it) }
         val gesture = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: android.view.MotionEvent) = true
             override fun onFling(a: android.view.MotionEvent?, b: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
@@ -127,7 +131,7 @@ class ProductDetailFragment : Fragment() {
                     animating = true
                     val direction = if (a.x > b.x) 1f else -1f
                     photoIndex = (photoIndex + if (a.x > b.x) 1 else galleryItems.lastIndex) % galleryItems.size
-                    showPhoto(photoIndex, animate = true, direction = direction); indicator.text = "${photoIndex + 1} / ${galleryItems.size}"
+                    showPhoto(photoIndex, animate = true, direction = direction); indicator?.text = "${photoIndex + 1} / ${galleryItems.size}"
                     return true
                 }
                 return false
@@ -140,14 +144,15 @@ class ProductDetailFragment : Fragment() {
         val titleRow = horizontal().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, ctx.dp(15), 0, 0) }
         titleRow.addView(label(product.name, 23, true).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         val favorite = action(if (product.id in model.favorites) "♥" else "♡", 46) {}
-        favorite.setOnClickListener { favorite.text = if (model.toggleFavorite(product)) "♥" else "♡" }
+        styleFavoriteButton(favorite, product.id in model.favorites)
+        favorite.setOnClickListener { styleFavoriteButton(favorite, model.toggleFavorite(product)) }
         titleRow.addView(favorite)
         titleRow.addView(action("↗", 46) { Toast.makeText(ctx, "Поделиться товаром", Toast.LENGTH_SHORT).show() })
         page.addView(titleRow)
-        page.addView(label("★★★★★  ${product.rating}   ·   ${if (product.rating >= 4.8) "148" else "24"} отзывов   ›", 15, true).apply {
-            setTextColor(Color.rgb(214, 177, 43)); setPadding(0, ctx.dp(5), 0, ctx.dp(11))
+        page.addView(label(productRatingSummary(product), 15, true).apply {
+            setTextColor(if (product.reviewCount > 0) Color.rgb(214, 177, 43) else muted); setPadding(0, ctx.dp(5), 0, ctx.dp(11))
         })
-        page.addView(label("1K+ покупок за последний месяц", 13, true).apply {
+        page.addView(label("В наличии: ${product.stock} шт.", 13, true).apply {
             background = rounded(card, 18, ContextCompat.getColor(ctx, R.color.altyn_card_border))
             setPadding(ctx.dp(12), ctx.dp(7), ctx.dp(12), ctx.dp(7))
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ctx.dp(15) }
@@ -228,19 +233,16 @@ class ProductDetailFragment : Fragment() {
         val reviews = cardContainer()
         val reviewRow = horizontal().apply { setPadding(ctx.dp(16), ctx.dp(15), ctx.dp(16), ctx.dp(15)) }
         val ratingBlock = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(ctx.dp(100), -2) }
-        ratingBlock.addView(label(product.rating.toString(), 40, true))
-        ratingBlock.addView(label("★★★★★", 18, true).apply { setTextColor(Color.rgb(214, 177, 43)) })
-        ratingBlock.addView(label("148 оценок", 12, false).apply { setTextColor(muted) })
-        reviewRow.addView(ratingBlock)
-        val bars = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        listOf(0.9f, 0.15f, 0.06f, 0.03f, 0.02f).forEachIndexed { index, fill ->
-            val line = horizontal().apply { setPadding(0, ctx.dp(3), 0, ctx.dp(3)) }
-            line.addView(label("${5 - index}", 12, true).apply { layoutParams = LinearLayout.LayoutParams(ctx.dp(18), -2) })
-            val track = FrameLayout(ctx).apply { background = rounded(ContextCompat.getColor(ctx, R.color.altyn_card_border), 8); layoutParams = LinearLayout.LayoutParams(0, ctx.dp(9), 1f).apply { gravity = Gravity.CENTER_VERTICAL } }
-            track.addView(View(ctx).apply { background = rounded(ContextCompat.getColor(ctx, R.color.altyn_forest_green), 8); layoutParams = FrameLayout.LayoutParams((ctx.resources.displayMetrics.widthPixels * 0.42f * fill).toInt(), -1) })
-            line.addView(track); bars.addView(line)
+        if (product.reviewCount > 0) {
+            ratingBlock.addView(label("%.1f".format(java.util.Locale.forLanguageTag("ru"), product.rating), 40, true))
+            ratingBlock.addView(label(ratingStars(product.rating), 18, true).apply { setTextColor(Color.rgb(214, 177, 43)) })
+            ratingBlock.addView(label(product.reviewCount.toString() + " " + reviewWord(product.reviewCount), 12, false).apply { setTextColor(muted) })
+        } else {
+            ratingBlock.addView(label("Нет оценок", 18, true).apply { setTextColor(muted) })
+            ratingBlock.addView(label("Отзывов пока нет", 12, false).apply { setTextColor(muted) })
         }
-        reviewRow.addView(bars); reviews.addView(reviewRow); page.addView(reviews)
+        reviewRow.addView(ratingBlock)
+        reviews.addView(reviewRow); page.addView(reviews)
 
         page.addView(label("Доставка и возврат", 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(9)) })
         val delivery = cardContainer()
@@ -269,8 +271,9 @@ class ProductDetailFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(164), -2).apply { marginEnd = ctx.dp(10) }
                 setOnClickListener { (activity as? MainActivity)?.openProduct(suggested.id) }
             }
-            val thumb = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = suggested.name; layoutParams = LinearLayout.LayoutParams(-1, ctx.dp(128)) }
-            CatalogImageLoader.into(thumb, detailProductImage(suggested.category)); item.addView(thumb)
+            val thumb = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = suggested.name; background = rounded(ContextCompat.getColor(ctx, R.color.altyn_warm_white), 14); layoutParams = LinearLayout.LayoutParams(-1, ctx.dp(128)) }
+            suggested.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(thumb, it) }
+            item.addView(thumb)
             item.addView(label(suggested.name, 13, true).apply { maxLines = 2; setPadding(0, ctx.dp(8), 0, ctx.dp(3)) })
             item.addView(label(suggested.price, 14, true)); related.addView(item)
         }
@@ -305,9 +308,3 @@ class ProductDetailFragment : Fragment() {
 }
 
 private fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-private fun detailProductImage(category: String): Int = when (category) {
-    "Красота" -> R.drawable.category_beauty
-    "Дом", "Еда", "Для детей" -> R.drawable.category_home
-    "Стиль", "Украшения", "Спорт" -> R.drawable.category_style
-    else -> R.drawable.category_gifts
-}

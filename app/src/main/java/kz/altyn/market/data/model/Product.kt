@@ -14,6 +14,9 @@ data class Product(
     val categoryId: String = "",
     val images: List<String> = emptyList(),
     val rating: Double = 0.0,
+    val reviewCount: Int = 0,
+    val orderCount: Int = 0,
+    val createdAt: Long = 0L,
 
     @get:PropertyName("isActive")
     @set:PropertyName("isActive")

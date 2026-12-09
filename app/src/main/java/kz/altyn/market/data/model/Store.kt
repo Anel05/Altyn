@@ -6,5 +6,6 @@ data class Store(
     val name: String = "",
     val description: String = "",
     val logoUrl: String = "",
-    val rating: Double = 0.0
+    val rating: Double = 0.0,
+    val reviewCount: Int = 0
 )

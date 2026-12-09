@@ -2,6 +2,7 @@ package kz.altyn.market.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentSnapshot
 import kz.altyn.market.data.model.Product
 import android.util.Log
 class ProductRepository(
@@ -45,6 +46,22 @@ class ProductRepository(
         }
     }
 
+    private fun productFromSnapshot(snapshot: DocumentSnapshot): Product? {
+        val product = snapshot.toObject(Product::class.java) ?: return null
+        val data = snapshot.data.orEmpty()
+        val legacyImages = listOf("imageUrls", "photos", "images")
+            .flatMap { key ->
+                (data[key] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            } + listOf("imageUrl", "photoUrl", "photo", "image")
+            .mapNotNull { key -> data[key] as? String }
+
+        return product.copy(
+            images = (product.images + legacyImages)
+                .filter(String::isNotBlank)
+                .distinct()
+        )
+    }
+
     private suspend fun getOwnedProduct(productId: String): Product {
         val currentUserId = getCurrentUserId()
 
@@ -52,7 +69,7 @@ class ProductRepository(
             .get()
             .awaitHandled("checking product ownership")
 
-        val product = document.toObject(Product::class.java)
+        val product = productFromSnapshot(document)
             ?: throw IllegalStateException("Product not found")
 
         require(product.sellerId == currentUserId) {
@@ -86,7 +103,8 @@ class ProductRepository(
         val newProduct = product.copy(
             productId = document.id,
             sellerId = currentUserId,
-            storeId = currentUserId
+            storeId = currentUserId,
+            createdAt = System.currentTimeMillis()
         )
 
         Log.d(
@@ -128,6 +146,9 @@ class ProductRepository(
             "categoryId" to newProduct.categoryId,
             "images" to newProduct.images,
             "rating" to newProduct.rating,
+            "reviewCount" to newProduct.reviewCount,
+            "orderCount" to newProduct.orderCount,
+            "createdAt" to newProduct.createdAt,
             "isActive" to newProduct.isActive
         )
 
@@ -147,9 +168,7 @@ class ProductRepository(
             .get()
             .awaitHandled("loading active products")
 
-        return snapshot.documents.mapNotNull {
-            it.toObject(Product::class.java)
-        }
+        return snapshot.documents.mapNotNull(::productFromSnapshot)
     }
 
     // Получение товара по ID
@@ -162,7 +181,7 @@ class ProductRepository(
             .get()
             .awaitHandled("loading product")
 
-        val product = document.toObject(Product::class.java)
+        val product = productFromSnapshot(document)
             ?: return null
 
         if (!product.isActive) {
@@ -189,9 +208,7 @@ class ProductRepository(
             .get()
             .awaitHandled("loading seller products")
 
-        return snapshot.documents.mapNotNull {
-            it.toObject(Product::class.java)
-        }
+        return snapshot.documents.mapNotNull(::productFromSnapshot)
     }
 
     // Обновление товара

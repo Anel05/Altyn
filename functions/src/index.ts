@@ -26,6 +26,7 @@ interface ProductData {
   price: number;
   stock: number;
   images?: string[];
+  orderCount?: number;
   isActive: boolean;
 }
 
@@ -297,6 +298,7 @@ export const createOrders = onCall(
         for (const item of preparedProducts) {
           transaction.update(item.reference, {
             stock: item.product.stock - item.quantity,
+            orderCount: (item.product.orderCount ?? 0) + item.quantity,
           });
         }
 
@@ -343,6 +345,66 @@ export const createOrders = onCall(
   }
 );
 
+export const cancelOrder = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to cancel an order.");
+  const buyerId = request.auth.uid;
+  const orderId = request.data?.orderId;
+  if (typeof orderId !== "string" || !orderId) {
+    throw new HttpsError("invalid-argument", "Provide an order ID.");
+  }
+
+  const orderRef = db.collection("orders").doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists || orderSnap.get("buyerId") !== buyerId) {
+      throw new HttpsError("permission-denied", "This order does not belong to you.");
+    }
+    if (orderSnap.get("status") !== "PENDING") {
+      throw new HttpsError("failed-precondition", "Only pending orders can be cancelled.");
+    }
+
+    const items = orderSnap.get("items") as Array<{productId?: unknown; quantity?: unknown}>;
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new HttpsError("failed-precondition", "This order has no valid items.");
+    }
+    const quantities = new Map<string, number>();
+    for (const item of items) {
+      if (typeof item.productId !== "string" || !Number.isSafeInteger(item.quantity) || Number(item.quantity) <= 0) {
+        throw new HttpsError("failed-precondition", "This order contains an invalid item.");
+      }
+      quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + Number(item.quantity));
+    }
+
+    const products: Array<{
+      reference: FirebaseFirestore.DocumentReference;
+      stock: number;
+      orderCount: number;
+      quantity: number;
+    }> = [];
+    for (const [productId, quantity] of quantities) {
+      const productRef = db.collection("products").doc(productId);
+      const productSnap = await tx.get(productRef);
+      if (!productSnap.exists) throw new HttpsError("not-found", "An ordered product no longer exists.");
+      products.push({
+        reference: productRef,
+        stock: Number(productSnap.get("stock") ?? 0),
+        orderCount: Number(productSnap.get("orderCount") ?? 0),
+        quantity,
+      });
+    }
+
+    for (const product of products) {
+      tx.update(product.reference, {
+        stock: product.stock + product.quantity,
+        orderCount: Math.max(0, product.orderCount - product.quantity),
+      });
+    }
+    tx.update(orderRef, {status: "CANCELLED"});
+  });
+
+  return {orderId, status: "CANCELLED"};
+});
+
 export const createReview = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to leave a review.");
   const buyerId=request.auth.uid;
@@ -363,12 +425,29 @@ export const createReview = onCall(async (request) => {
     if(!Array.isArray(items) || !items.some(item=>item.productId===productId)) throw new HttpsError("failed-precondition","The product is not part of this order.");
     if(!productSnap.exists) throw new HttpsError("not-found","Product not found.");
     if(reviewSnap.exists) throw new HttpsError("already-exists","You already reviewed this product for this order.");
+    const storeId=productSnap.get("storeId");
+    if(typeof storeId!=="string" || !storeId) throw new HttpsError("failed-precondition","Product has no valid store.");
+    const storeRef=db.collection("stores").doc(storeId);
+    const storeSnap=await tx.get(storeRef);
+    if(!storeSnap.exists) throw new HttpsError("failed-precondition","Store not found.");
+    const storeProducts=await tx.get(db.collection("products").where("storeId","==",storeId));
+    let previousStoreCount=0;
+    let previousStoreRatingTotal=0;
+    storeProducts.docs.forEach((storeProduct)=>{
+      const productCount=Number(storeProduct.get("reviewCount") ?? 0);
+      const productAverage=Number(storeProduct.get("rating") ?? 0);
+      previousStoreCount+=productCount;
+      previousStoreRatingTotal+=productAverage*productCount;
+    });
+    const storeCount=previousStoreCount+1;
+    const storeAverage=(previousStoreRatingTotal+rating)/storeCount;
     const previousAverage=Number(productSnap.get("rating") ?? 0);
     const previousCount=Number(productSnap.get("reviewCount") ?? 0);
     const count=previousCount+1;
     const average=((previousAverage*previousCount)+rating)/count;
     tx.create(reviewRef,{reviewId,orderId,productId,buyerId,rating,text:text.trim(),createdAt:Date.now()});
     tx.update(productRef,{rating:average,reviewCount:count});
-    return {reviewId,rating:average,reviewCount:count};
+    tx.update(storeRef,{rating:storeAverage,reviewCount:storeCount});
+    return {reviewId,rating:average,reviewCount:count,storeRating:storeAverage,storeReviewCount:storeCount};
   });
 });

@@ -107,6 +107,24 @@ class MainActivity : AppCompatActivity() {
 
     fun openProfile() = openUtilityScreen(ProfileFragment(), "profile")
 
+    fun returnToProfile() {
+        if (isFinishing || supportFragmentManager.isStateSaved) return
+        bottomNavigation.visibility = View.VISIBLE
+        selectedTabId = R.id.nav_home
+        animateNavigationSelection(R.id.nav_home)
+        val profileAlreadyOnBackStack = (0 until supportFragmentManager.backStackEntryCount)
+            .any { supportFragmentManager.getBackStackEntryAt(it).name == "profile" }
+        if (profileAlreadyOnBackStack) {
+            supportFragmentManager.popBackStack("profile", 0)
+            return
+        }
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(R.id.fragment_container, ProfileFragment())
+            addToBackStack("profile")
+        }
+    }
+
     fun openSellerStudio() = openUtilityScreen(kz.altyn.market.ui.seller.SellerStudioFragment(), "seller_studio")
 
     fun openSearch(query: String = "") {

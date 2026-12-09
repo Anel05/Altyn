@@ -57,7 +57,7 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
         model.cart.forEach { product ->
             val line=LinearLayout(requireContext()).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(10,10,10,10); background=GradientDrawable().apply { cornerRadius=18f; setColor(Color.WHITE) }; layoutParams=LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 } }
             val photo=ImageView(requireContext()).apply { scaleType=ImageView.ScaleType.CENTER_CROP; background=GradientDrawable().apply { cornerRadius=12f; setColor(0xFFEFEAE2.toInt()) }; clipToOutline=true; layoutParams=LinearLayout.LayoutParams(flowDp(68),flowDp(72)) }
-            if(product.imageUrl.isNullOrBlank()) CatalogImageLoader.into(photo,productImage(product.category)) else ProductImageLoader.load(photo,product.imageUrl)
+            product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(photo, it) }
             val title=TextView(requireContext()).apply { text="${product.name}\n×${model.getCartQuantity(product)}"; textSize=14f; setTextColor(Color.rgb(38,61,48)); setPadding(12,0,8,0); layoutParams=LinearLayout.LayoutParams(0,-2,1f) }
             line.addView(photo); line.addView(title); line.addView(TextView(requireContext()).apply { text=product.price; textSize=14f; setTextColor(Color.rgb(38,61,48)) }); body.addView(line)
         }
@@ -340,6 +340,12 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         view.findViewById<TextView>(R.id.flow_title).text = "Мои заказы"
+        view.findViewById<TextView>(R.id.flow_back).apply {
+            visibility = View.VISIBLE
+            setOnClickListener {
+                (activity as? MainActivity)?.returnToProfile()
+            }
+        }
         val body = view.findViewById<LinearLayout>(R.id.flow_body)
         body.removeAllViews()
 
@@ -372,17 +378,56 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
             else -> status
         }
 
+        var emptyRabbitAnimator: android.animation.ValueAnimator? = null
         fun render() {
+            emptyRabbitAnimator?.cancel()
+            emptyRabbitAnimator = null
             list.removeAllViews()
             val filtered = model.buyerOrders.value.filter {
                 if (showCompleted) it.status == "DELIVERED" || it.status == "CANCELLED"
                 else it.status != "DELIVERED" && it.status != "CANCELLED"
             }
             if (filtered.isEmpty()) {
-                list.addView(label(requireContext(), if (showCompleted)
+                val empty = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(20, 26, 20, 28)
+                    minimumHeight = (440 * resources.displayMetrics.density).toInt()
+                }
+                val rabbit = TextView(requireContext()).apply {
+                    text = "🐰"
+                    textSize = 76f
+                    gravity = android.view.Gravity.CENTER
+                    contentDescription = "Милый кролик"
+                }
+                empty.addView(rabbit, LinearLayout.LayoutParams(-1, (112 * resources.displayMetrics.density).toInt()))
+                emptyRabbitAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 950
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    addUpdateListener { animation ->
+                        val phase = animation.animatedValue as Float
+                        rabbit.translationY = -8 * resources.displayMetrics.density * phase
+                        rabbit.rotation = -2f * phase
+                    }
+                    start()
+                }
+                empty.addView(label(requireContext(), if (showCompleted)
                     "Завершённых заказов пока нет" else "Активных заказов пока нет").apply {
-                    gravity = android.view.Gravity.CENTER; setPadding(8, 42, 8, 42)
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(Color.rgb(49, 93, 73))
+                    textSize = 19f
+                    setPadding(8, 18, 8, 8)
                 })
+                empty.addView(label(requireContext(), if (showCompleted)
+                    "Когда заказ будет доставлен, он появится здесь."
+                else "Здесь появятся ваши покупки и их статус.").apply {
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(0xFF77776F.toInt())
+                    textSize = 14f
+                    setPadding(12, 0, 12, 0)
+                })
+                list.addView(empty, LinearLayout.LayoutParams(-1, -2))
                 return
             }
             filtered.forEach { order ->
@@ -679,6 +724,7 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                                                                 )
                                                             )
 
+                                                            model.loadProducts()
                                                             reviewButton.text =
                                                                 "Отзыв отправлен · ★ $selectedRating"
 
