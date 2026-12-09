@@ -6,59 +6,58 @@
     android:layout_height="match_parent"
     android:background="@color/altyn_warm_white">
 
+    <!-- Контейнер на весь экран: навбар лежит поверх него.
+         Чтобы навбар ничего не перекрывал, MainActivity добавляет экрану отступ снизу
+         (см. applyNavigationInset). -->
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment_container"
-        android:clipChildren="true"
-        android:clipToPadding="true"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@id/bottom_navigation"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <FrameLayout
         android:id="@+id/bottom_navigation"
-        android:layout_width="264dp"
+        android:layout_width="290dp"
         android:layout_height="72dp"
-        android:layout_marginBottom="17dp"
+        android:layout_marginBottom="16dp"
         android:background="@drawable/bg_bottom_nav"
-        android:elevation="20dp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
+        android:elevation="12dp"
+        android:outlineProvider="background"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <View
             android:id="@+id/nav_selection"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="64dp"
+            android:layout_height="56dp"
             android:layout_gravity="start|center_vertical"
-            android:background="@drawable/bg_nav_selected"
-            android:elevation="5dp" />
+            android:background="@drawable/bg_nav_selected" />
 
         <LinearLayout
             android:id="@+id/nav_items"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-        android:elevation="6dp"
             android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:paddingHorizontal="8dp">
 
-            <FrameLayout android:id="@+id/nav_home" style="@style/AltynGlassNavItem" android:contentDescription="Главная">
-                <ImageView android:id="@+id/nav_home_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_home" />
+            <FrameLayout android:id="@+id/nav_home" style="@style/AltynGlassNavItem" android:contentDescription="@string/nav_home">
+                <ImageView android:id="@+id/nav_home_icon" style="@style/AltynGlassNavIcon" android:importantForAccessibility="no" android:src="@drawable/ic_nav_home" />
             </FrameLayout>
-            <FrameLayout android:id="@+id/nav_search" style="@style/AltynGlassNavItem" android:contentDescription="Поиск">
-                <ImageView android:id="@+id/nav_search_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_search" />
+            <FrameLayout android:id="@+id/nav_explore" style="@style/AltynGlassNavItem" android:contentDescription="@string/nav_categories">
+                <ImageView android:id="@+id/nav_explore_icon" style="@style/AltynGlassNavIcon" android:importantForAccessibility="no" android:src="@drawable/ic_nav_explore" />
             </FrameLayout>
-            <FrameLayout android:id="@+id/nav_explore" style="@style/AltynGlassNavItem" android:contentDescription="Каталог">
-                <ImageView android:id="@+id/nav_explore_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_explore" />
+            <!-- Вкладка ИИ-помощника по подаркам (id остался nav_search для совместимости) -->
+            <FrameLayout android:id="@+id/nav_search" style="@style/AltynGlassNavItem" android:contentDescription="@string/nav_gift">
+                <ImageView android:id="@+id/nav_search_icon" style="@style/AltynGlassNavIcon" android:importantForAccessibility="no" android:src="@drawable/ic_nav_gift" />
             </FrameLayout>
-            <FrameLayout android:id="@+id/nav_bag" style="@style/AltynGlassNavItem" android:contentDescription="Корзина">
-                <ImageView android:id="@+id/nav_bag_icon" style="@style/AltynGlassNavIcon" android:src="@drawable/ic_nav_bag" />
-                <TextView android:id="@+id/nav_bag_badge" android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="top|end" android:layout_marginTop="7dp" android:layout_marginEnd="7dp" android:background="@drawable/bg_product_badge" android:gravity="center" android:textColor="@color/altyn_forest_green" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+            <FrameLayout android:id="@+id/nav_bag" style="@style/AltynGlassNavItem" android:contentDescription="@string/nav_cart">
+                <ImageView android:id="@+id/nav_bag_icon" style="@style/AltynGlassNavIcon" android:importantForAccessibility="no" android:src="@drawable/ic_nav_bag" />
+                <TextView android:id="@+id/nav_bag_badge" android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="top|end" android:layout_marginTop="10dp" android:layout_marginEnd="10dp" android:background="@drawable/bg_nav_badge" android:gravity="center" android:textColor="#2B2E2C" android:textSize="10sp" android:fontVariationSettings="'wght' 600" android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
     </FrameLayout>

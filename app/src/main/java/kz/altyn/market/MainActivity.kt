@@ -15,6 +15,9 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
 import kz.altyn.market.ui.AuthFragment
 import kz.altyn.market.ui.BagFragment
@@ -47,9 +50,18 @@ class MainActivity : AppCompatActivity() {
         navItems = findViewById(R.id.nav_items)
         navSelection = findViewById(R.id.nav_selection)
         cartBadge = findViewById(R.id.nav_bag_badge)
-        listOf(R.id.nav_home, R.id.nav_search, R.id.nav_explore, R.id.nav_bag).forEach { itemId ->
+        NAV_ITEMS.forEach { itemId ->
             findViewById<View>(itemId).setOnClickListener { navigateToTab(itemId) }
         }
+        // Навбар лежит поверх экрана. Каждому экрану добавляем снизу отступ на высоту навбара,
+        // чтобы последний элемент можно было прокрутить выше него и ничего не перекрывалось.
+        supportFragmentManager.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
+                if (f.id == R.id.fragment_container && f.parentFragment == null &&
+                    bottomNavigation.visibility == View.VISIBLE
+                ) applyNavigationInset(v)
+            }
+        }, false)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -127,12 +139,15 @@ class MainActivity : AppCompatActivity() {
 
     fun openSellerStudio() = openUtilityScreen(kz.altyn.market.ui.seller.SellerStudioFragment(), "seller_studio")
 
+    /** Поиск по каталогу открывается отдельным экраном (из категорий, брендов и т. п.).
+     *  Вкладка с лупой теперь — ИИ-помощник по подаркам. */
     fun openSearch(query: String = "") {
         searchQuery = query
-        navigateToTab(R.id.nav_search)
+        openUtilityScreen(SearchFragment.newInstance(query), "search")
     }
 
     fun openProduct(productId: Int) {
+        rememberRecentlyViewed(productId)
         bottomNavigation.visibility = android.view.View.VISIBLE
         supportFragmentManager.commit {
             setReorderingAllowed(true)
@@ -142,6 +157,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun openFavorites() = openUtilityScreen(SavedProductsFragment(), "favorites")
+    fun openGiftAssistant() = navigateToTab(R.id.nav_search)
     fun openCheckout() = openUtilityScreen(kz.altyn.market.ui.CheckoutFragment(), "checkout")
 
     fun openCompare() = openUtilityScreen(CompareProductsFragment(), "compare")
@@ -164,9 +180,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animateNavigationSelection(itemId: Int) {
-        val ids = listOf(R.id.nav_home, R.id.nav_search, R.id.nav_explore, R.id.nav_bag)
-        val iconIds = listOf(R.id.nav_home_icon, R.id.nav_search_icon, R.id.nav_explore_icon, R.id.nav_bag_icon)
-        val index = ids.indexOf(itemId).takeIf { it >= 0 } ?: return
+        val iconIds = listOf(R.id.nav_home_icon, R.id.nav_explore_icon, R.id.nav_search_icon, R.id.nav_bag_icon)
+        val index = NAV_ITEMS.indexOf(itemId).takeIf { it >= 0 } ?: return
+        val activeColor = ContextCompat.getColor(this, R.color.altyn_graphite)
+        val inactiveColor = ContextCompat.getColor(this, R.color.altyn_field_hint)
         bottomNavigation.post {
             val item = findViewById<View>(itemId)
             val target = navItems.left + item.left + (item.width - navSelection.width) / 2f
@@ -177,7 +194,7 @@ class MainActivity : AppCompatActivity() {
                 .setDuration(430).setInterpolator(OvershootInterpolator(1.12f)).start()
             iconIds.forEachIndexed { iconIndex, iconId ->
                 val icon = findViewById<ImageView>(iconId)
-                icon.setColorFilter(if (iconIndex == index) 0xFF111111.toInt() else 0xFF777777.toInt())
+                icon.setColorFilter(if (iconIndex == index) activeColor else inactiveColor)
                 icon.animate().cancel()
                 if (iconIndex == index) {
                     icon.scaleX = 0.72f; icon.scaleY = 0.72f
@@ -188,6 +205,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Float = value * resources.displayMetrics.density
+
+    /**
+     * Нижний отступ под плавающий навбар. Экран может отметить нужный контейнер
+     * android:tag="nav_inset" (обычно ScrollView ленты) — тогда контент прокручивается
+     * под навбаром, но последний элемент поднимается выше него. Иначе отступ получает корень экрана.
+     */
+    private fun applyNavigationInset(root: View) {
+        val target = root.findViewWithTag<View>(NAV_INSET_TAG) ?: root
+        if (target.getTag(R.id.nav_inset_applied) == true) return
+        target.setPadding(
+            target.paddingLeft,
+            target.paddingTop,
+            target.paddingRight,
+            target.paddingBottom + dp(NAV_SPACE_DP).toInt()
+        )
+        if (target is android.widget.ScrollView || target is androidx.core.widget.NestedScrollView) {
+            (target as ViewGroup).clipToPadding = false
+        }
+        target.setTag(R.id.nav_inset_applied, true)
+    }
+
+    fun recentlyViewedIds(): List<Int> =
+        preferences.getString(KEY_RECENT, "").orEmpty()
+            .split(',')
+            .mapNotNull(String::toIntOrNull)
+
+    private fun rememberRecentlyViewed(productId: Int) {
+        val updated = (listOf(productId) + recentlyViewedIds().filter { it != productId }).take(MAX_RECENT)
+        preferences.edit().putString(KEY_RECENT, updated.joinToString(",")).apply()
+    }
 
     fun refreshCartBadge() {
         val itemCount = shopViewModel.getCartItemCount()
@@ -202,7 +249,7 @@ class MainActivity : AppCompatActivity() {
     private fun showTab(itemId: Int) {
         val fragment = when (itemId) {
             R.id.nav_explore -> ExploreFragment()
-            R.id.nav_search -> SearchFragment.newInstance(searchQuery).also { searchQuery = "" }
+            R.id.nav_search -> kz.altyn.market.ui.GiftChatFragment()
             R.id.nav_bag -> BagFragment()
             else -> HomeFragment()
         }
@@ -215,5 +262,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
+        private const val KEY_RECENT = "recently_viewed"
+        private const val MAX_RECENT = 12
+        private const val NAV_INSET_TAG = "nav_inset"
+        /** Высота навбара 72dp + отступ снизу 16dp + воздух 12dp. */
+        private const val NAV_SPACE_DP = 100
+        private val NAV_ITEMS = listOf(R.id.nav_home, R.id.nav_explore, R.id.nav_search, R.id.nav_bag)
     }
 }

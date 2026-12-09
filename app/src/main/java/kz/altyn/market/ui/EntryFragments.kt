@@ -94,26 +94,26 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
 
             when (mode) {
                 MODE_REGISTER -> {
-                    title.text = "Создайте аккаунт"
+                    title.text = getString(R.string.auth_create_title)
                     subtitle.text =
-                        "Сохраняйте любимые находки и оформляйте покупки."
-                    submit.text = "Зарегистрироваться"
-                    switch.text = "Уже есть аккаунт?  Войти"
+                        getString(R.string.auth_create_subtitle)
+                    submit.text = getString(R.string.auth_register)
+                    switch.text = getString(R.string.onb_have_account)
                 }
 
                 MODE_FORGOT -> {
-                    title.text = "Восстановление"
+                    title.text = getString(R.string.auth_recovery_title)
                     subtitle.text =
-                        "Укажите почту, и мы отправим ссылку для восстановления."
-                    submit.text = "Продолжить"
+                        getString(R.string.auth_recovery_subtitle)
+                    submit.text = getString(R.string.continue_btn)
                 }
 
                 else -> {
-                    title.text = "С возвращением"
+                    title.text = getString(R.string.auth_welcome)
                     subtitle.text =
-                        "Войдите, чтобы продолжить покупки."
-                    submit.text = "Войти"
-                    switch.text = "Нет аккаунта?  Создать"
+                        getString(R.string.auth_subtitle_dot)
+                    submit.text = getString(R.string.auth_sign_in)
+                    switch.text = getString(R.string.auth_no_account)
                 }
             }
         }
@@ -146,17 +146,17 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
             if (email.isBlank() ||
                 !Patterns.EMAIL_ADDRESS.matcher(email).matches()
             ) {
-                emailEdit.error = "Введите корректную почту"
+                emailEdit.error = getString(R.string.auth_bad_email)
                 return@setOnClickListener
             }
 
             if (mode == MODE_REGISTER && name.isBlank()) {
-                nameEdit.error = "Введите имя"
+                nameEdit.error = getString(R.string.auth_enter_name)
                 return@setOnClickListener
             }
 
             if (mode != MODE_FORGOT && password.length < 6) {
-                passwordEdit.error = "Минимум 6 символов"
+                passwordEdit.error = getString(R.string.auth_min_password)
                 return@setOnClickListener
             }
 
@@ -186,12 +186,12 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                     submit.isEnabled = !state.isLoading
 
                     if (state.isLoading) {
-                        submit.text = "Подождите..."
+                        submit.text = getString(R.string.please_wait)
                     } else {
                         submit.text = when (mode) {
-                            MODE_REGISTER -> "Зарегистрироваться"
-                            MODE_FORGOT -> "Продолжить"
-                            else -> "Войти"
+                            MODE_REGISTER -> getString(R.string.auth_register)
+                            MODE_FORGOT -> getString(R.string.continue_btn)
+                            else -> getString(R.string.auth_sign_in)
                         }
                     }
 
@@ -204,7 +204,7 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                     if (state.isLoggedIn) {
                         Toast.makeText(
                             requireContext(),
-                            "Добро пожаловать!",
+                            getString(R.string.welcome),
                             Toast.LENGTH_SHORT
                         ).show()
 

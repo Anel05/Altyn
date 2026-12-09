@@ -4,8 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/altyn_warm_white"
-    android:clipToPadding="true"
-    android:paddingBottom="16dp">
+    android:clipToPadding="false"
+    android:paddingBottom="16dp"
+    android:scrollbars="none"
+    android:tag="nav_inset">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,10 +20,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="22dp"
-            android:text="Обзор"
+            android:text="@string/explore_title"
             android:textColor="@color/altyn_graphite"
             android:textSize="34sp"
-            android:textStyle="bold"
+            android:fontVariationSettings="'wght' 600"
             android:letterSpacing="-0.03" />
 
         <FrameLayout
@@ -57,20 +59,20 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Идеи, которые вдохновляют"
+                    android:text="@string/explore_ideas"
                     android:textColor="@android:color/white"
                     android:textSize="23sp"
-                    android:textStyle="bold" />
+                    android:fontVariationSettings="'wght' 600" />
 
                 <TextView
                     android:id="@+id/explore_for_you_cta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="7dp"
-                    android:text="Подборка для вас  ↓"
+                    android:text="@string/explore_ideas_cta"
                     android:textColor="@android:color/white"
                     android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:fontVariationSettings="'wght' 500" />
             </LinearLayout>
         </FrameLayout>
 
@@ -80,10 +82,11 @@
             android:layout_marginStart="22dp"
             android:layout_marginTop="27dp"
             android:layout_marginBottom="13dp"
-            android:text="Категории"
+            android:text="@string/nav_categories"
             android:textColor="@color/altyn_graphite"
-            android:textSize="23sp"
-            android:textStyle="bold" />
+            android:textSize="22sp"
+            android:fontVariationSettings="'wght' 600"
+            android:letterSpacing="-0.02" />
 
         <GridLayout
             android:id="@+id/explore_categories"
@@ -93,22 +96,9 @@
             android:useDefaultMargins="false"
             android:paddingHorizontal="16dp" />
 
+        <!-- Подборки: «Высокий рейтинг · …», «Новинки · …», бренды категорий (ExploreFragment.renderSections) -->
         <LinearLayout
-            android:id="@+id/explore_for_you"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="23dp"
-            android:orientation="vertical" />
-
-        <LinearLayout
-            android:id="@+id/explore_popular"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:orientation="vertical" />
-
-        <LinearLayout
-            android:id="@+id/explore_new"
+            android:id="@+id/explore_sections"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"

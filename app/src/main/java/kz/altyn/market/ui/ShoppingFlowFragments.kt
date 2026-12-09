@@ -28,54 +28,229 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Оформление заказа в стиле Altyn: доставка и оплата — карточки-переключатели,
+ * адрес с определением по геолокации, состав заказа, расчёт итога и кнопка снизу.
+ * Логика прежняя: оплата картой → PaymentFragment, при получении → заказ сразу.
+ */
 class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
     private val model: ShopViewModel by activityViewModels()
     private var deliveryAddress: EditText? = null
+    private var courier = true
+    private var payByCard = true
+    private var actionButton: Button? = null
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<TextView>(R.id.flow_title).visibility=View.GONE
+        val ctx = requireContext()
+        fun c(id: Int) = androidx.core.content.ContextCompat.getColor(ctx, id)
+        fun TextView.font(size: Float, weight: Int, colorRes: Int) {
+            textSize = size
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.inter)
+            setFontVariationSettings("'wght' $weight")
+            setTextColor(c(colorRes))
+        }
+        fun card(selected: Boolean = false) = GradientDrawable().apply {
+            cornerRadius = flowDp(22).toFloat()
+            setColor(c(R.color.altyn_card_white))
+            setStroke(flowDp(if (selected) 2 else 1), c(if (selected) R.color.altyn_forest_green else R.color.altyn_card_border))
+        }
+
+        view.setBackgroundColor(c(R.color.altyn_warm_white))
+        view.setPadding(flowDp(16), flowDp(14), flowDp(16), flowDp(12))
+        view.findViewById<TextView>(R.id.flow_title).visibility = View.GONE
+        view.findViewById<TextView>(R.id.flow_back).visibility = View.GONE
         val body = view.findViewById<LinearLayout>(R.id.flow_body)
         body.removeAllViews()
-        val header = LinearLayout(requireContext()).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL }
-        header.addView(TextView(requireContext()).apply { text="‹"; textSize=32f; setTextColor(Color.rgb(31,77,58)); setOnClickListener { parentFragmentManager.popBackStack() } })
-        val sumText = "${"%,d".format(Locale.US, model.cartTotal()).replace(',', ' ')} ₸"
-        header.addView(TextView(requireContext()).apply { text="Оформление заказа\n${model.getCartItemCount()} товара · $sumText"; textSize=20f; setTextColor(Color.rgb(38,61,48)); setPadding(16,0,0,12) })
+        body.setPadding(0, 0, 0, flowDp(12))
+
+        // Шапка: круглая «Назад», заголовок, число товаров
+        val header = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        header.addView(FrameLayout(ctx).apply {
+            setBackgroundResource(R.drawable.bg_home_circle)
+            contentDescription = getString(R.string.back)
+            addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_line_chevron_left); setColorFilter(c(R.color.altyn_graphite)) },
+                FrameLayout.LayoutParams(flowDp(22), flowDp(22), android.view.Gravity.CENTER))
+            setOnClickListener { parentFragmentManager.popBackStack() }
+        }, LinearLayout.LayoutParams(flowDp(52), flowDp(52)))
+        header.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(flowDp(14), 0, 0, 0)
+            addView(TextView(ctx).apply { text = getString(R.string.checkout_title); font(22f, 600, R.color.altyn_graphite) })
+            addView(TextView(ctx).apply { text = getString(R.string.items_and_sum, model.getCartItemCount(), money(model.cartTotal())); font(14f, 400, R.color.altyn_field_hint) })
+        })
         body.addView(header)
-        fun panel(): LinearLayout = LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12); background=GradientDrawable().apply { cornerRadius=22f; setColor(Color.WHITE) }; layoutParams=LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=12 } }
-        body.addView(label(requireContext(), "Доставка"))
-        val deliveryPanel=panel(); val delivery = Spinner(requireContext()).apply { adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("Курьер — 1 500 ₸", "Пункт выдачи — бесплатно")) }
-        deliveryPanel.addView(delivery); body.addView(deliveryPanel)
-        val addressPanel=panel(); addressPanel.addView(label(requireContext(), "⌖  Адрес доставки"))
-        val address = EditText(requireContext()).apply { hint = "Город, улица, дом, квартира"; setSingleLine(true); setText(requireContext().getSharedPreferences("altyn_shopping", 0).getString("address", "")) }
-        deliveryAddress=address
-        addressPanel.addView(address)
-        addressPanel.addView(Button(requireContext()).apply { text="Выбрать точку на карте Алматы"; setOnClickListener {
-            if(androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED && androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
-            else fillCurrentAddress()
-        } })
-        body.addView(addressPanel)
-        body.addView(label(requireContext(), "Ваш заказ · ${model.getCartItemCount()} шт."))
-        model.cart.forEach { product ->
-            val line=LinearLayout(requireContext()).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(10,10,10,10); background=GradientDrawable().apply { cornerRadius=18f; setColor(Color.WHITE) }; layoutParams=LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 } }
-            val photo=ImageView(requireContext()).apply { scaleType=ImageView.ScaleType.CENTER_CROP; background=GradientDrawable().apply { cornerRadius=12f; setColor(0xFFEFEAE2.toInt()) }; clipToOutline=true; layoutParams=LinearLayout.LayoutParams(flowDp(68),flowDp(72)) }
-            product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(photo, it) }
-            val title=TextView(requireContext()).apply { text="${product.name}\n×${model.getCartQuantity(product)}"; textSize=14f; setTextColor(Color.rgb(38,61,48)); setPadding(12,0,8,0); layoutParams=LinearLayout.LayoutParams(0,-2,1f) }
-            line.addView(photo); line.addView(title); line.addView(TextView(requireContext()).apply { text=product.price; textSize=14f; setTextColor(Color.rgb(38,61,48)) }); body.addView(line)
+
+        fun section(title: String) = body.addView(TextView(ctx).apply {
+            text = title
+            letterSpacing = -0.02f
+            font(20f, 600, R.color.altyn_graphite)
+            setPadding(flowDp(4), flowDp(26), 0, flowDp(12))
+        })
+
+        // Карточки-переключатели: иконка, заголовок, подпись, кружок выбора.
+        fun option(holder: LinearLayout, icon: Int, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                background = card(selected)
+                setPadding(flowDp(16), flowDp(14), flowDp(16), flowDp(14))
+                setOnClickListener { onClick() }
+            }
+            row.addView(FrameLayout(ctx).apply {
+                setBackgroundResource(R.drawable.bg_soft_circle)
+                addView(ImageView(ctx).apply { setImageResource(icon); setColorFilter(c(R.color.altyn_graphite)) },
+                    FrameLayout.LayoutParams(flowDp(22), flowDp(22), android.view.Gravity.CENTER))
+            }, LinearLayout.LayoutParams(flowDp(44), flowDp(44)))
+            row.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(flowDp(14), 0, flowDp(8), 0)
+                addView(TextView(ctx).apply { text = title; font(16f, 500, R.color.altyn_graphite) })
+                addView(TextView(ctx).apply { text = subtitle; font(13f, 400, R.color.altyn_field_hint) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(View(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (selected) setColor(c(R.color.altyn_forest_green)) else setStroke(flowDp(2), c(R.color.altyn_card_border))
+                }
+            }, LinearLayout.LayoutParams(flowDp(20), flowDp(20)))
+            holder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = flowDp(10) })
         }
-        body.addView(label(requireContext(), "Оплата"))
-        val paymentPanel=panel(); val payment = Spinner(requireContext()).apply { adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("При получении · учебная оплата", "Карта · демо-режим")) }; paymentPanel.addView(payment); body.addView(paymentPanel)
-        body.addView(label(requireContext(), "Итого к оплате     $sumText"))
-        body.addView(Button(requireContext()).apply { text="Продолжить · $sumText"; setOnClickListener { view.findViewById<Button>(R.id.flow_action).performClick() } })
-        view.findViewById<Button>(R.id.flow_action).visibility=View.GONE
-        view.findViewById<Button>(R.id.flow_action).apply { text = "Продолжить · $sumText"; setOnClickListener {
+
+        val totals = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val deliveryHolder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val paymentHolder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+        fun fee() = if (courier) 1500L else 0L
+        fun renderTotals() {
+            totals.removeAllViews()
+            fun line(label: String, value: String, bold: Boolean) = totals.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, flowDp(if (bold) 10 else 4), 0, 0)
+                addView(TextView(ctx).apply { text = label; font(if (bold) 18f else 15f, if (bold) 600 else 400, if (bold) R.color.altyn_graphite else R.color.altyn_field_hint) },
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                addView(TextView(ctx).apply { text = value; font(if (bold) 18f else 15f, if (bold) 600 else 400, R.color.altyn_graphite) })
+            })
+            line(getString(R.string.goods), money(model.cartTotal()), false)
+            line(getString(R.string.delivery), if (fee() == 0L) getString(R.string.free) else money(fee()), false)
+            line(getString(R.string.total), money(model.cartTotal() + fee()), true)
+            actionButton?.text = getString(if (payByCard) R.string.pay_btn else R.string.place_order_btn, money(model.cartTotal() + fee()))
+        }
+        fun renderDelivery() {
+            deliveryHolder.removeAllViews()
+            option(deliveryHolder, R.drawable.ic_line_package, getString(R.string.courier), getString(R.string.courier_sub), courier) { courier = true; renderDelivery(); renderTotals() }
+            option(deliveryHolder, R.drawable.ic_line_store, getString(R.string.pickup), getString(R.string.pickup_sub), !courier) { courier = false; renderDelivery(); renderTotals() }
+        }
+        fun renderPayment() {
+            paymentHolder.removeAllViews()
+            val saved = DemoCards.defaultCard(ctx)
+            option(paymentHolder, R.drawable.ic_nav_bag, getString(R.string.pay_card),
+                saved?.let { getString(R.string.pay_card_saved, "${it.brand.label(ctx)} ${it.masked}") } ?: getString(R.string.pay_card_new),
+                payByCard) { payByCard = true; renderPayment(); renderTotals() }
+            option(paymentHolder, R.drawable.ic_line_info, getString(R.string.pay_on_delivery), getString(R.string.pay_on_delivery_sub), !payByCard) { payByCard = false; renderPayment(); renderTotals() }
+        }
+
+        section(getString(R.string.delivery))
+        renderDelivery()
+        body.addView(deliveryHolder)
+
+        // Адрес
+        val addressCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card()
+            setPadding(flowDp(16), flowDp(14), flowDp(16), flowDp(14))
+        }
+        addressCard.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_line_pin); setColorFilter(c(R.color.altyn_graphite)) }, LinearLayout.LayoutParams(flowDp(20), flowDp(20)))
+            addView(TextView(ctx).apply { text = getString(R.string.delivery_address); font(16f, 500, R.color.altyn_graphite); setPadding(flowDp(10), 0, 0, 0) })
+        })
+        val address = EditText(ctx).apply {
+            hint = getString(R.string.address_hint)
+            setSingleLine(true)
+            textSize = 16f
+            setTextColor(c(R.color.altyn_graphite))
+            setHintTextColor(c(R.color.altyn_field_hint))
+            background = GradientDrawable().apply { cornerRadius = flowDp(14).toFloat(); setColor(c(R.color.altyn_tab_track)) }
+            setPadding(flowDp(14), flowDp(14), flowDp(14), flowDp(14))
+            setText(ctx.getSharedPreferences("altyn_shopping", 0).getString("address", ""))
+        }
+        deliveryAddress = address
+        addressCard.addView(address, LinearLayout.LayoutParams(-1, -2).apply { topMargin = flowDp(12) })
+        addressCard.addView(TextView(ctx).apply {
+            text = getString(R.string.detect_location)
+            font(15f, 500, R.color.altyn_forest_green)
+            setPadding(flowDp(4), flowDp(14), 0, flowDp(2))
+            setOnClickListener {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
+                else fillCurrentAddress()
+            }
+        })
+        body.addView(addressCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = flowDp(4) })
+
+        // Состав заказа
+        section(getString(R.string.your_order_n, model.getCartItemCount()))
+        val orderCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card()
+            setPadding(flowDp(14), flowDp(6), flowDp(14), flowDp(6))
+        }
+        model.cart.forEachIndexed { index, product ->
+            if (index > 0) orderCard.addView(View(ctx).apply { setBackgroundColor(c(R.color.altyn_card_border)) }, LinearLayout.LayoutParams(-1, flowDp(1)))
+            val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, flowDp(10), 0, flowDp(10)) }
+            val photo = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { cornerRadius = flowDp(14).toFloat(); setColor(c(R.color.altyn_tab_track)) }
+                clipToOutline = true
+            }
+            product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(photo, it) }
+            line.addView(photo, LinearLayout.LayoutParams(flowDp(64), flowDp(64)))
+            line.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(flowDp(12), 0, flowDp(8), 0)
+                addView(TextView(ctx).apply { text = product.name; maxLines = 2; font(15f, 500, R.color.altyn_graphite) })
+                addView(TextView(ctx).apply { text = "${product.seller} · ×${model.getCartQuantity(product)}"; font(13f, 400, R.color.altyn_field_hint) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(TextView(ctx).apply { text = product.price; font(15f, 600, R.color.altyn_graphite) })
+            orderCard.addView(line)
+        }
+        body.addView(orderCard)
+
+        section(getString(R.string.payment))
+        renderPayment()
+        body.addView(paymentHolder)
+
+        body.addView(totals, LinearLayout.LayoutParams(-1, -2).apply { topMargin = flowDp(14); leftMargin = flowDp(4); rightMargin = flowDp(4) })
+
+        // Кнопка внизу экрана
+        val button = view.findViewById<Button>(R.id.flow_action)
+        actionButton = button
+        button.visibility = View.VISIBLE
+        button.isAllCaps = false
+        button.textSize = 16f
+        button.setTextColor(Color.WHITE)
+        button.backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF1F4D3A.toInt())
+        (button as? com.google.android.material.button.MaterialButton)?.apply { cornerRadius = flowDp(28); insetTop = 0; insetBottom = 0 }
+        button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply { height = flowDp(56); topMargin = flowDp(8) }
+        renderTotals()
+
+        button.setOnClickListener {
             val addr = address.text.toString().trim()
-            if (addr.isBlank()) { address.error = "Укажите адрес"; return@setOnClickListener }
-            if(payment.selectedItemPosition==1) {
-                parentFragmentManager.commit { replace(R.id.fragment_container, DemoCardFragment.newInstance(addr, delivery.selectedItem.toString())); addToBackStack("demo_card") }
+            if (addr.isBlank()) { address.error = getString(R.string.enter_address); address.requestFocus(); return@setOnClickListener }
+            val deliveryLabel = if (courier) "Курьер — 1 500 ₸" else "Пункт выдачи — бесплатно"
+            if (payByCard) {
+                // Оплата картой: сохранённая карта или форма новой; заказ — только после успешной оплаты.
+                ctx.getSharedPreferences("altyn_shopping", 0).edit().putString("address", addr).apply()
+                parentFragmentManager.commit { replace(R.id.fragment_container, PaymentFragment.newInstance(addr, fee())); addToBackStack("payment") }
                 return@setOnClickListener
             }
-            createOrder(addr,delivery.selectedItem.toString(),payment.selectedItem.toString())
-        } }
+            createOrder(addr, deliveryLabel, "При получении · учебная оплата")
+        }
     }
+
+    private fun money(amount: Long) = "%,d".format(Locale.US, amount).replace(',', ' ') + " ₸"
 
     private fun createOrder(
         addr: String,
@@ -87,14 +262,14 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
             .getSharedPreferences("altyn_shopping", 0)
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val actionButton = view?.findViewById<Button>(R.id.flow_action)
+            val actionButton = this@CheckoutFragment.actionButton
                 ?: return@launch
 
             actionButton.isEnabled = false
 
             try {
                 val orders = model.checkoutWithFirestore(addr)
-                val orderId = if (orders.size == 1) orders.first().orderId else "${orders.size} заказа: ${orders.joinToString { it.orderId }}"
+                val orderId = if (orders.size == 1) orders.first().orderId else getString(R.string.orders_multi, resources.getQuantityString(R.plurals.orders, orders.size, orders.size), orders.joinToString { it.orderId })
 
                 prefs.edit()
                     .putString("address", addr)
@@ -119,7 +294,7 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
 
                 Toast.makeText(
                     requireContext(),
-                    e.localizedMessage ?: "Не удалось оформить заказ",
+                    e.localizedMessage ?: getString(R.string.order_failed),
                     Toast.LENGTH_LONG
                 ).show()
 
@@ -174,7 +349,7 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
             if (location == null) {
                 Toast.makeText(
                     context,
-                    "Не удалось определить геопозицию. Проверьте GPS и попробуйте ещё раз.",
+                    getString(R.string.geo_failed),
                     Toast.LENGTH_LONG
                 ).show()
                 return
@@ -197,14 +372,14 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
         } catch (_: SecurityException) {
             Toast.makeText(
                 context,
-                "Нет разрешения на доступ к геопозиции.",
+                getString(R.string.geo_no_permission),
                 Toast.LENGTH_LONG
             ).show()
 
         } catch (_: Exception) {
             Toast.makeText(
                 context,
-                "Адрес не удалось получить. Введите его вручную.",
+                getString(R.string.geo_address_failed),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -213,123 +388,22 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
         if(requestCode==LOCATION_REQUEST && grantResults.any { it==android.content.pm.PackageManager.PERMISSION_GRANTED }) fillCurrentAddress()
-        else if(requestCode==LOCATION_REQUEST) Toast.makeText(context,"Без разрешения адрес можно ввести вручную.",Toast.LENGTH_LONG).show()
+        else if(requestCode==LOCATION_REQUEST) Toast.makeText(context,getString(R.string.geo_manual),Toast.LENGTH_LONG).show()
     }
     companion object { private const val LOCATION_REQUEST=4102 }
 }
 
-class DemoCardFragment : Fragment(R.layout.fragment_shopping_flow) {
-    private val model: ShopViewModel by activityViewModels()
-    override fun onViewCreated(view:View,savedInstanceState:Bundle?) {
-        view.findViewById<TextView>(R.id.flow_title).text="Новая карта"
-        val body=view.findViewById<LinearLayout>(R.id.flow_body); body.removeAllViews()
-        val number=EditText(requireContext()).apply { hint="Номер карты"; inputType=2; filters=arrayOf(InputFilter.LengthFilter(19)); textSize=20f; setSingleLine(); background=fieldBackground(); setPadding(dp(20),dp(18),dp(20),dp(18)) }
-        val expiration=EditText(requireContext()).apply { hint="ММ/ГГ"; inputType=2; filters=arrayOf(InputFilter.LengthFilter(5)); textSize=16f; setSingleLine(); background=fieldBackground(); setPadding(dp(16),dp(16),dp(16),dp(16)) }
-        val cvv=EditText(requireContext()).apply { hint="CVV / CVC"; inputType=2 or 0x80; filters=arrayOf(InputFilter.LengthFilter(4)); textSize=16f; setSingleLine(); background=fieldBackground(); setPadding(dp(16),dp(16),dp(16),dp(16)) }
-        fun formatField(field:EditText, formatter:(String)->String) { var changing=false; field.addTextChangedListener(object:TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {}
-            override fun afterTextChanged(s:Editable?) { if(changing)return; val old=field.selectionStart; val value=formatter(s?.toString().orEmpty()); if(value!=s.toString()) { changing=true; field.setText(value); field.setSelection(value.length.coerceAtMost(old+(value.length-(s?.length?:0))).coerceAtLeast(0)); changing=false } }
-        }) }
-        formatField(number) { raw -> raw.filter(Char::isDigit).take(16).chunked(4).joinToString(" ") }
-        formatField(expiration) { raw -> val digits=raw.filter(Char::isDigit).take(4); if(digits.length>2) digits.substring(0,2)+"/"+digits.substring(2) else digits }
-        val row=LinearLayout(requireContext()).apply { orientation=LinearLayout.HORIZONTAL; layoutParams=LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(14) } }
-        row.addView(expiration,LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=dp(8) }); row.addView(cvv,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(8) })
-        val panel=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; background=rounded(Color.WHITE); setPadding(dp(18),dp(18),dp(18),dp(20)) }
-        panel.addView(number); panel.addView(row)
-        panel.addView(label(requireContext(),"VISA     ● Mastercard     ● UnionPay     Humo").apply { gravity=android.view.Gravity.CENTER; textSize=13f; setTextColor(0xFF68736D.toInt()); setPadding(0,dp(20),0,0) })
-        body.addView(panel)
-        body.addView(label(requireContext(),"Демонстрационная форма оплаты. Используйте вымышленные данные: они не сохраняются и не отправляются, платёж не выполняется."))
-
-        view.findViewById<Button>(R.id.flow_action).apply {
-            text = "Привязать"
-
-            setOnClickListener {
-                if (
-                    number.text.filter(Char::isDigit).length != 16 ||
-                    expiration.text.length != 5 ||
-                    cvv.text.length !in 3..4
-                ) {
-                    Toast.makeText(
-                        context,
-                        "Введите 16 цифр карты, срок ММ/ГГ и 3–4 цифры CVV",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    return@setOnClickListener
-                }
-
-                val address = arguments?.getString("address").orEmpty()
-
-                if (address.isBlank()) {
-                    Toast.makeText(
-                        context,
-                        "Адрес доставки не указан",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    return@setOnClickListener
-                }
-
-                // Карточные данные не сохраняются и не отправляются.
-                val actionButton = this
-                actionButton.isEnabled = false
-
-                viewLifecycleOwner.lifecycleScope.launch {
-                    try {
-                        requireContext()
-                            .getSharedPreferences("altyn_shopping", 0)
-                            .edit()
-                            .putString("address", address)
-                            .apply()
-
-                        val orders = model.checkoutWithFirestore(address)
-                        val orderId = if (orders.size == 1) orders.first().orderId else "${orders.size} заказа: ${orders.joinToString { it.orderId }}"
-
-                        parentFragmentManager.commit {
-                            replace(
-                                R.id.fragment_container,
-                                OrderSuccessFragment.newInstance(orderId)
-                            )
-                            addToBackStack("order_success")
-                        }
-
-                        (activity as? MainActivity)?.refreshCartBadge()
-
-                    } catch (e: Exception) {
-                        android.util.Log.e(
-                            "ALTYN_CHECKOUT",
-                            "Ошибка оформления заказа через демо-карту",
-                            e
-                        )
-
-                        Toast.makeText(
-                            requireContext(),
-                            e.localizedMessage ?: "Не удалось оформить заказ",
-                            Toast.LENGTH_LONG
-                        ).show()
-
-                        actionButton.isEnabled = true
-                    }
-                }
-            }
-        }
-
-    }
-    private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
-    private fun fieldBackground()=GradientDrawable().apply { cornerRadius=28f; setColor(0xFFF5F4F7.toInt()); setStroke(dp(1),0xFFE6E3EA.toInt()) }
-    companion object { fun newInstance(address:String,delivery:String)=DemoCardFragment().apply { arguments=Bundle().apply { putString("address",address); putString("delivery",delivery) } } }
-}
+// Старая форма карты заменена на PaymentFragment и AddCardFragment (DemoPayment.kt).
 
 class OrderSuccessFragment : Fragment(R.layout.fragment_shopping_flow) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<TextView>(R.id.flow_title).text = "Заказ оформлен!"
+        view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.order_placed)
         val body=view.findViewById<LinearLayout>(R.id.flow_body).apply { gravity=android.view.Gravity.CENTER }
         val check=TextView(requireContext()).apply { text="✓"; textSize=64f; setTypeface(null,android.graphics.Typeface.BOLD); includeFontPadding=false; gravity=android.view.Gravity.CENTER; setTextColor(Color.WHITE); background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(Color.rgb(31,134,91)) }; alpha=0f; scaleX=.25f; scaleY=.25f; rotation=-25f }
         body.addView(check,LinearLayout.LayoutParams((112*resources.displayMetrics.density).toInt(),(112*resources.displayMetrics.density).toInt()).apply { gravity=android.view.Gravity.CENTER; bottomMargin=24 })
         check.animate().alpha(1f).rotation(0f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(OvershootInterpolator(1.4f)).start()
-        body.addView(label(requireContext(), "Заказ ${arguments?.getString("id")}\nСпасибо за покупку! Мы уже начали его собирать.").apply { gravity=android.view.Gravity.CENTER; textSize=18f })
-        view.findViewById<Button>(R.id.flow_action).apply { text = "Мои заказы"; setOnClickListener { parentFragmentManager.commit { replace(R.id.fragment_container, OrdersFragment()); addToBackStack("orders") } } }
+        body.addView(label(requireContext(), getString(R.string.order_thanks, arguments?.getString("id").orEmpty())).apply { gravity=android.view.Gravity.CENTER; textSize=18f })
+        view.findViewById<Button>(R.id.flow_action).apply { text = getString(R.string.my_orders); setOnClickListener { parentFragmentManager.commit { replace(R.id.fragment_container, OrdersFragment()); addToBackStack("orders") } } }
     }
     companion object { fun newInstance(id: String) = OrderSuccessFragment().apply { arguments = Bundle().apply { putString("id", id) } } }
 }
@@ -339,7 +413,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        view.findViewById<TextView>(R.id.flow_title).text = "Мои заказы"
+        view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.my_orders)
         view.findViewById<TextView>(R.id.flow_back).apply {
             visibility = View.VISIBLE
             setOnClickListener {
@@ -355,12 +429,12 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
             background = rounded(0xFFEFEDE8.toInt())
         }
         val active = TextView(requireContext()).apply {
-            text = "Активные"; gravity = android.view.Gravity.CENTER
+            text = getString(R.string.orders_active); gravity = android.view.Gravity.CENTER
             textSize = 15f; setPadding(12, 12, 12, 12)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         val completed = TextView(requireContext()).apply {
-            text = "Завершённые"; gravity = android.view.Gravity.CENTER
+            text = getString(R.string.orders_completed); gravity = android.view.Gravity.CENTER
             textSize = 15f; setPadding(12, 12, 12, 12)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
@@ -370,11 +444,11 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
         var showCompleted = false
 
         fun statusLabel(status: String) = when (status) {
-            "PENDING" -> "Принят"
-            "PROCESSING" -> "Собирается"
-            "SHIPPED" -> "В пути"
-            "DELIVERED" -> "Доставлен"
-            "CANCELLED" -> "Отменён"
+            "PENDING" -> getString(R.string.status_pending)
+            "PROCESSING" -> getString(R.string.status_processing)
+            "SHIPPED" -> getString(R.string.status_shipped)
+            "DELIVERED" -> getString(R.string.status_delivered)
+            "CANCELLED" -> getString(R.string.status_cancelled)
             else -> status
         }
 
@@ -398,7 +472,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                     text = "🐰"
                     textSize = 76f
                     gravity = android.view.Gravity.CENTER
-                    contentDescription = "Милый кролик"
+                    contentDescription = getString(R.string.bunny_cd)
                 }
                 empty.addView(rabbit, LinearLayout.LayoutParams(-1, (112 * resources.displayMetrics.density).toInt()))
                 emptyRabbitAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -412,16 +486,16 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                     }
                     start()
                 }
-                empty.addView(label(requireContext(), if (showCompleted)
-                    "Завершённых заказов пока нет" else "Активных заказов пока нет").apply {
+                empty.addView(label(requireContext(), getString(if (showCompleted)
+                    R.string.no_completed_orders else R.string.no_active_orders)).apply {
                     gravity = android.view.Gravity.CENTER
                     setTextColor(Color.rgb(49, 93, 73))
                     textSize = 19f
                     setPadding(8, 18, 8, 8)
                 })
-                empty.addView(label(requireContext(), if (showCompleted)
-                    "Когда заказ будет доставлен, он появится здесь."
-                else "Здесь появятся ваши покупки и их статус.").apply {
+                empty.addView(label(requireContext(), getString(if (showCompleted)
+                    R.string.completed_hint
+                else R.string.active_hint)).apply {
                     gravity = android.view.Gravity.CENTER
                     setTextColor(0xFF77776F.toInt())
                     textSize = 14f
@@ -440,7 +514,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                     orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 }
                 head.addView(TextView(requireContext()).apply {
-                    text = "Заказ ${order.orderId.take(10)}"; textSize = 15f
+                    text = getString(R.string.order_n, order.orderId.take(10)); textSize = 15f
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     setTextColor(Color.rgb(38, 61, 48))
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -453,7 +527,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                 })
                 card.addView(head)
                 card.addView(TextView(requireContext()).apply {
-                    text = SimpleDateFormat("dd MMMM yyyy · HH:mm", Locale("ru")).format(Date(order.createdAt))
+                    text = SimpleDateFormat("dd MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt))
                     textSize = 12f; setTextColor(0xFF77776F.toInt()); setPadding(0, 6, 0, 10)
                 })
                 card.addView(TextView(requireContext()).apply {
@@ -465,7 +539,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                     setTextColor(0xFF77776F.toInt()); setPadding(0, 10, 0, 8)
                 })
                 card.addView(TextView(requireContext()).apply {
-                    text = "Итого     ${"%,.0f".format(Locale.US, order.total).replace(',', ' ')} ₸"
+                    text = getString(R.string.total_amount, "%,.0f".format(Locale.US, order.total).replace(',', ' ') + " ₸")
                     textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD)
                     setTextColor(Color.rgb(38, 61, 48)); gravity = android.view.Gravity.END
                 })
@@ -489,7 +563,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
         completed.setOnClickListener { select(true) }
         view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
         select(false)
-        list.addView(label(requireContext(), "Загрузка заказов...").apply { gravity = android.view.Gravity.CENTER })
+        list.addView(label(requireContext(), getString(R.string.orders_loading_dots)).apply { gravity = android.view.Gravity.CENTER })
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -497,7 +571,7 @@ class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
                 render()
             } catch (e: Exception) {
                 list.removeAllViews()
-                list.addView(label(requireContext(), e.localizedMessage ?: "Не удалось загрузить заказы").apply {
+                list.addView(label(requireContext(), e.localizedMessage ?: getString(R.string.orders_load_failed)).apply {
                     gravity = android.view.Gravity.CENTER
                 })
             }
@@ -516,7 +590,7 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
-            view.findViewById<TextView>(R.id.flow_title).text = "Детали заказа"
+            view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.order_details)
 
             val body = view.findViewById<LinearLayout>(R.id.flow_body)
             body.removeAllViews()
@@ -530,31 +604,31 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                         it.orderId == orderId
                     } ?: kz.altyn.market.data.repository.OrderRepository()
                         .getOrderById(orderId)
-                    ?: throw IllegalStateException("Заказ не найден")
+                    ?: throw IllegalStateException(getString(R.string.order_not_found))
 
                     body.removeAllViews()
 
-                    body.addView(label(requireContext(), "Заказ ${order.orderId}").apply {
+                    body.addView(label(requireContext(), getString(R.string.order_n, order.orderId)).apply {
                         textSize = 22f
                         setTypeface(null, android.graphics.Typeface.BOLD)
                     })
 
                     val status = when (order.status) {
-                        "PENDING" -> "Принят"
-                        "PROCESSING" -> "Собирается"
-                        "SHIPPED" -> "В пути"
-                        "DELIVERED" -> "Доставлен"
-                        "CANCELLED" -> "Отменён"
+                        "PENDING" -> getString(R.string.status_pending)
+                        "PROCESSING" -> getString(R.string.status_processing)
+                        "SHIPPED" -> getString(R.string.status_shipped)
+                        "DELIVERED" -> getString(R.string.status_delivered)
+                        "CANCELLED" -> getString(R.string.status_cancelled)
                         else -> order.status
                     }
 
-                    body.addView(label(requireContext(), "Статус: $status"))
+                    body.addView(label(requireContext(), getString(R.string.status_label, status)))
 
                     body.addView(label(requireContext(),
-                        "Дата: ${SimpleDateFormat("dd MMMM yyyy · HH:mm", Locale("ru")).format(Date(order.createdAt))}"
+                        getString(R.string.date_label, SimpleDateFormat("dd MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt)))
                     ))
 
-                    body.addView(label(requireContext(), "Состав заказа"))
+                    body.addView(label(requireContext(), getString(R.string.order_items)))
 
                     // Проверяем ранее оставленные отзывы.
                     val uid = FirebaseAuth.getInstance().currentUser?.uid
@@ -593,9 +667,8 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
 
                         row.addView(label(
                             requireContext(),
-                            "${item.name}\n${item.quantity} шт. × ${
-                                "%,.0f".format(Locale.US, item.price).replace(',', ' ')
-                            } ₸"
+                            getString(R.string.item_line, item.name, item.quantity,
+                                "%,.0f".format(Locale.US, item.price).replace(',', ' ') + " ₸")
                         ).apply {
                             textSize = 14f
                             setPadding(dp(12), 0, 0, 0)
@@ -613,9 +686,9 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
 
                             val reviewButton = Button(requireContext()).apply {
                                 text = if (previousReview != null) {
-                                    "Отзыв отправлен · ★ ${previousReview.rating}"
+                                    getString(R.string.review_sent, previousReview.rating)
                                 } else {
-                                    "Оставить отзыв"
+                                    getString(R.string.leave_review)
                                 }
 
                                 isEnabled = previousReview == null
@@ -666,7 +739,7 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                                 updateStars(selectedRating)
 
                                 val reviewText = EditText(requireContext()).apply {
-                                    hint = "Расскажите о товаре"
+                                    hint = getString(R.string.review_hint)
                                     minLines = 3
                                     maxLines = 6
                                 }
@@ -674,17 +747,17 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                                 val form = LinearLayout(requireContext()).apply {
                                     orientation = LinearLayout.VERTICAL
                                     setPadding(dp(20), dp(8), dp(20), 0)
-                                    addView(label(requireContext(), "Ваша оценка"))
+                                    addView(label(requireContext(), getString(R.string.your_rating)))
                                     addView(stars)
-                                    addView(label(requireContext(), "Ваш отзыв"))
+                                    addView(label(requireContext(), getString(R.string.your_review)))
                                     addView(reviewText)
                                 }
 
                                 AlertDialog.Builder(requireContext())
                                     .setTitle(item.name)
                                     .setView(form)
-                                    .setNegativeButton("Отмена", null)
-                                    .setPositiveButton("Отправить", null)
+                                    .setNegativeButton(R.string.cancel, null)
+                                    .setPositiveButton(R.string.send, null)
                                     .create()
                                     .apply {
                                         setOnShowListener {
@@ -694,14 +767,14 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                                                     val text = reviewText.text.toString().trim()
 
                                                     if (text.isBlank()) {
-                                                        reviewText.error = "Напишите отзыв"
+                                                        reviewText.error = getString(R.string.write_review)
                                                         return@setOnClickListener
                                                     }
 
                                                     if (uid == null) {
                                                         Toast.makeText(
                                                             requireContext(),
-                                                            "Необходимо войти в аккаунт",
+                                                            getString(R.string.sign_in_required),
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                         return@setOnClickListener
@@ -726,13 +799,13 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
 
                                                             model.loadProducts()
                                                             reviewButton.text =
-                                                                "Отзыв отправлен · ★ $selectedRating"
+                                                                getString(R.string.review_sent, selectedRating)
 
                                                             reviewButton.isEnabled = false
 
                                                             Toast.makeText(
                                                                 requireContext(),
-                                                                "Спасибо! Ваш отзыв сохранён.",
+                                                                getString(R.string.review_thanks),
                                                                 Toast.LENGTH_LONG
                                                             ).show()
 
@@ -744,7 +817,7 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                                                             Toast.makeText(
                                                                 requireContext(),
                                                                 e.localizedMessage
-                                                                    ?: "Не удалось отправить отзыв",
+                                                                    ?: getString(R.string.review_failed),
                                                                 Toast.LENGTH_LONG
                                                             ).show()
                                                         }
@@ -759,11 +832,11 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                         }
                     }
 
-                    body.addView(label(requireContext(), "Адрес доставки: ${order.address}"))
+                    body.addView(label(requireContext(), getString(R.string.address_label, order.address)))
 
                     body.addView(label(
                         requireContext(),
-                        "Итого: ${"%,.0f".format(Locale.US, order.total).replace(',', ' ')} ₸"
+                        getString(R.string.total_colon, "%,.0f".format(Locale.US, order.total).replace(',', ' ') + " ₸")
                     ).apply {
                         textSize = 19f
                         setTypeface(null, android.graphics.Typeface.BOLD)
@@ -773,7 +846,7 @@ class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
                     body.removeAllViews()
                     body.addView(label(
                         requireContext(),
-                        e.localizedMessage ?: "Не удалось загрузить заказ"
+                        e.localizedMessage ?: getString(R.string.order_load_failed)
                     ))
                 }
             }
@@ -812,8 +885,8 @@ private class Code39View(context:android.content.Context,private val value:Strin
 
 class AboutFragment : Fragment(R.layout.fragment_shopping_flow) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<TextView>(R.id.flow_title).text = "О приложении"
-        view.findViewById<LinearLayout>(R.id.flow_body).addView(label(requireContext(), "Altyn — маркетплейс товаров локальных брендов.\n\nАвторы\nСексенбаева Анжелина\nТоктасын Анель"))
+        view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.about_app)
+        view.findViewById<LinearLayout>(R.id.flow_body).addView(label(requireContext(), getString(R.string.about_text, getString(R.string.about_authors))))
         view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
     }
 }

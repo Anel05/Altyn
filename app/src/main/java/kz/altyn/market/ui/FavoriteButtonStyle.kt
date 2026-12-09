@@ -17,7 +17,7 @@ fun styleFavoriteButton(button: TextView, selected: Boolean) {
         button.layoutParams = params
     }
     button.setTextColor(ContextCompat.getColor(button.context, if (selected) R.color.altyn_forest_green else R.color.altyn_graphite))
-    button.contentDescription = if (selected) "Убрать из избранного" else "В избранное"
+    button.contentDescription = button.context.getString(if (selected) R.string.fav_remove else R.string.fav_add)
     button.background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(Color.WHITE)
@@ -33,6 +33,12 @@ fun ratingStars(rating: Double): String {
 fun productRatingSummary(product: ShopProduct): String =
     if (product.reviewCount <= 0) "Нет оценок"
     else "${ratingStars(product.rating)}  ${"%.1f".format(java.util.Locale.forLanguageTag("ru"), product.rating)} · ${product.reviewCount} ${reviewWord(product.reviewCount)}"
+
+/** Рейтинг товара на языке интерфейса: «★★★★☆  4,5 · 12 отзывов» / «… 12 пікір» / «… 12 reviews». */
+fun productRatingSummary(context: android.content.Context, product: ShopProduct): String =
+    if (product.reviewCount <= 0) context.getString(R.string.no_ratings)
+    else "${ratingStars(product.rating)}  ${"%.1f".format(java.util.Locale.forLanguageTag("ru"), product.rating)} · " +
+        context.resources.getQuantityString(R.plurals.reviews, product.reviewCount, product.reviewCount)
 
 fun reviewWord(count: Int): String {
     val mod100 = count % 100

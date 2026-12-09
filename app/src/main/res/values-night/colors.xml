@@ -13,4 +13,15 @@
     <color name="altyn_warning">#E5A3A3</color>
     <color name="altyn_warning_surface">#482F2F</color>
     <color name="altyn_low_stock">#E5B96A</color>
+    <!-- Новая главная и навбар -->
+    <color name="altyn_tab_track">#2E3430</color>
+    <color name="altyn_nav_active">#3A413C</color>
+    <color name="altyn_price_pill">#B8111412</color>
+    <color name="altyn_icon_scrim">#80111412</color>
+    <color name="altyn_brand_cover">#4A332D</color>
+    <color name="altyn_tint_sage">#26302A</color>
+    <color name="altyn_tint_sand">#312C24</color>
+    <color name="altyn_tint_blush">#33292A</color>
+    <color name="altyn_tint_mist">#263030</color>
+    <color name="altyn_snow">#CCFFFFFF</color>
 </resources>

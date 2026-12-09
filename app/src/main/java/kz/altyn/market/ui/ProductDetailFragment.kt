@@ -49,7 +49,7 @@ class ProductDetailFragment : Fragment() {
         val storeInitial = label(product.seller.take(1).ifBlank { "М" }, 18, true).apply { gravity = Gravity.CENTER; setTextColor(ContextCompat.getColor(ctx, R.color.altyn_forest_green)) }
         storeAvatar.addView(storeInitial, FrameLayout.LayoutParams(-1, -1))
         if (product.storeLogoUrl.isNotBlank()) {
-            val logo = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = "Логотип ${product.seller}"; setBackground(oval(card, ContextCompat.getColor(ctx, R.color.altyn_card_border))); visibility = View.GONE }
+            val logo = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = ctx.getString(R.string.logo_of, product.seller); setBackground(oval(card, ContextCompat.getColor(ctx, R.color.altyn_card_border))); visibility = View.GONE }
             storeAvatar.addView(logo, FrameLayout.LayoutParams(-1, -1))
             ProductImageLoader.load(logo, product.storeLogoUrl) { loaded ->
                 logo.visibility = if (loaded) View.VISIBLE else View.GONE
@@ -58,7 +58,7 @@ class ProductDetailFragment : Fragment() {
         sellerHeader.addView(storeAvatar)
         val sellerCopy = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         sellerCopy.addView(label(product.seller, 17, true))
-        sellerCopy.addView(label(productRatingSummary(product), 13, true).apply { setTextColor(muted); setPadding(0, ctx.dp(2), 0, 0) })
+        sellerCopy.addView(label(productRatingSummary(ctx, product), 13, true).apply { setTextColor(muted); setPadding(0, ctx.dp(2), 0, 0) })
         sellerHeader.addView(sellerCopy)
         sellerHeader.addView(label("•••", 20, true).apply { setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(3), ctx.dp(8)) })
         page.addView(sellerHeader)
@@ -76,7 +76,7 @@ class ProductDetailFragment : Fragment() {
         val hasSellerPhotos = galleryItems.isNotEmpty()
         var photoIndex = 0
         var animating = false
-        val placeholder = label("Фото продавца появится здесь", 14, false).apply {
+        val placeholder = label(ctx.getString(R.string.seller_photo_placeholder), 14, false).apply {
             gravity = Gravity.CENTER
             setTextColor(muted)
             visibility = if (hasSellerPhotos) View.GONE else View.VISIBLE
@@ -147,12 +147,12 @@ class ProductDetailFragment : Fragment() {
         styleFavoriteButton(favorite, product.id in model.favorites)
         favorite.setOnClickListener { styleFavoriteButton(favorite, model.toggleFavorite(product)) }
         titleRow.addView(favorite)
-        titleRow.addView(action("↗", 46) { Toast.makeText(ctx, "Поделиться товаром", Toast.LENGTH_SHORT).show() })
+        titleRow.addView(action("↗", 46) { Toast.makeText(ctx, R.string.share_product, Toast.LENGTH_SHORT).show() })
         page.addView(titleRow)
-        page.addView(label(productRatingSummary(product), 15, true).apply {
+        page.addView(label(productRatingSummary(ctx, product), 15, true).apply {
             setTextColor(if (product.reviewCount > 0) Color.rgb(214, 177, 43) else muted); setPadding(0, ctx.dp(5), 0, ctx.dp(11))
         })
-        page.addView(label("В наличии: ${product.stock} шт.", 13, true).apply {
+        page.addView(label(ctx.getString(R.string.in_stock_n, product.stock), 13, true).apply {
             background = rounded(card, 18, ContextCompat.getColor(ctx, R.color.altyn_card_border))
             setPadding(ctx.dp(12), ctx.dp(7), ctx.dp(12), ctx.dp(7))
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ctx.dp(15) }
@@ -166,11 +166,11 @@ class ProductDetailFragment : Fragment() {
             prices.addView(label("  ${product.badge}", 13, true).apply { setTextColor(muted) })
         }
         page.addView(prices)
-        page.addView(label("Вариант", 15, true).apply { setPadding(0, 0, 0, ctx.dp(8)) })
+        page.addView(label(ctx.getString(R.string.variant), 15, true).apply { setPadding(0, 0, 0, ctx.dp(8)) })
         val variants = horizontal().apply { setPadding(0, 0, 0, ctx.dp(16)) }
-        variants.addView(action("Стандартный", 43) {})
+        variants.addView(action(ctx.getString(R.string.variant_standard), 43) {})
         page.addView(variants)
-        page.addView(label("Количество", 15, true).apply { setPadding(0, 0, 0, ctx.dp(7)) })
+        page.addView(label(ctx.getString(R.string.quantity), 15, true).apply { setPadding(0, 0, 0, ctx.dp(7)) })
         var quantity = 1
         val availableToAdd = (product.stock - model.getCartQuantity(product)).coerceAtLeast(0)
         val amount = label("1", 18, true).apply { gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -1, 1f) }
@@ -190,7 +190,7 @@ class ProductDetailFragment : Fragment() {
         }
         fun updateCartButton() {
             val inCart = model.isInCart(product)
-            cartButton.text = when { inCart -> "Убрать из корзины"; product.stock <= 0 -> "Нет в наличии"; else -> "Добавить в корзину" }
+            cartButton.text = ctx.getString(when { inCart -> R.string.remove_from_cart; product.stock <= 0 -> R.string.out_of_stock; else -> R.string.add_to_cart_long })
             cartButton.backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, when { inCart -> R.color.altyn_warning; product.stock <= 0 -> R.color.altyn_card_border; else -> R.color.altyn_forest_green }))
             cartButton.setTextColor(ContextCompat.getColor(ctx, if (product.stock <= 0 && !inCart) R.color.altyn_graphite else R.color.altyn_on_forest))
             cartButton.isEnabled = inCart || product.stock > 0
@@ -200,19 +200,21 @@ class ProductDetailFragment : Fragment() {
             if (model.isInCart(product)) {
                 model.removeFromCart(product)
             } else if (!model.addToCart(product, quantity)) {
-                Toast.makeText(ctx, "Доступно на складе: $availableToAdd шт.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ctx.getString(R.string.stock_left_n, availableToAdd), Toast.LENGTH_SHORT).show()
             }
+            val wasAdded = model.isInCart(product)
             updateCartButton()
             (activity as? MainActivity)?.refreshCartBadge()
-            if (model.isInCart(product)) Toast.makeText(ctx, "Добавили в корзину", Toast.LENGTH_SHORT).show()
+            // Окно «Ещё для вас»: похожие товары, итог корзины и кнопка оформления.
+            if (wasAdded) (activity as? MainActivity)?.let { host -> showAddedToCartSheet(host, model, product) }
         }
         page.addView(cartButton)
         page.addView(MaterialButton(ctx).apply {
-            text = "Купить сейчас"; backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.altyn_forest_green)); setTextColor(ContextCompat.getColor(ctx, R.color.altyn_on_forest)); cornerRadius = ctx.dp(40)
+            text = ctx.getString(R.string.buy_now); backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.altyn_forest_green)); setTextColor(ContextCompat.getColor(ctx, R.color.altyn_on_forest)); cornerRadius = ctx.dp(40)
             layoutParams = LinearLayout.LayoutParams(-1, ctx.dp(58)).apply { bottomMargin = ctx.dp(23) }
             setOnClickListener {
                 if (!model.addToCart(product, quantity)) {
-                    Toast.makeText(ctx, "Доступно на складе: $availableToAdd шт.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, ctx.getString(R.string.stock_left_n, availableToAdd), Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 (activity as? MainActivity)?.refreshCartBadge()
@@ -220,48 +222,48 @@ class ProductDetailFragment : Fragment() {
             }
         })
 
-        page.addView(label("Описание", 22, true).apply { setPadding(0, 0, 0, ctx.dp(7)) })
+        page.addView(label(ctx.getString(R.string.description), 22, true).apply { setPadding(0, 0, 0, ctx.dp(7)) })
         page.addView(label(product.description, 16, false).apply { maxLines = 5; setTextColor(ink) })
-        page.addView(label("Характеристики", 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(7)) })
+        page.addView(label(ctx.getString(R.string.specs), 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(7)) })
         product.features.forEach { (key, value) ->
             val spec = horizontal().apply { setPadding(0, ctx.dp(10), 0, ctx.dp(10)) }
             spec.addView(label(key, 15, false).apply { setTextColor(muted); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
             spec.addView(label(value, 15, true)); page.addView(spec)
         }
 
-        page.addView(label("Отзывы", 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(9)) })
+        page.addView(label(ctx.getString(R.string.reviews_title), 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(9)) })
         val reviews = cardContainer()
         val reviewRow = horizontal().apply { setPadding(ctx.dp(16), ctx.dp(15), ctx.dp(16), ctx.dp(15)) }
         val ratingBlock = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(ctx.dp(100), -2) }
         if (product.reviewCount > 0) {
             ratingBlock.addView(label("%.1f".format(java.util.Locale.forLanguageTag("ru"), product.rating), 40, true))
             ratingBlock.addView(label(ratingStars(product.rating), 18, true).apply { setTextColor(Color.rgb(214, 177, 43)) })
-            ratingBlock.addView(label(product.reviewCount.toString() + " " + reviewWord(product.reviewCount), 12, false).apply { setTextColor(muted) })
+            ratingBlock.addView(label(ctx.resources.getQuantityString(R.plurals.reviews, product.reviewCount, product.reviewCount), 12, false).apply { setTextColor(muted) })
         } else {
-            ratingBlock.addView(label("Нет оценок", 18, true).apply { setTextColor(muted) })
-            ratingBlock.addView(label("Отзывов пока нет", 12, false).apply { setTextColor(muted) })
+            ratingBlock.addView(label(ctx.getString(R.string.no_ratings), 18, true).apply { setTextColor(muted) })
+            ratingBlock.addView(label(ctx.getString(R.string.no_reviews_yet), 12, false).apply { setTextColor(muted) })
         }
         reviewRow.addView(ratingBlock)
         reviews.addView(reviewRow); page.addView(reviews)
 
-        page.addView(label("Доставка и возврат", 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(9)) })
+        page.addView(label(ctx.getString(R.string.delivery_returns), 22, true).apply { setPadding(0, ctx.dp(20), 0, ctx.dp(9)) })
         val delivery = cardContainer()
         val deliveryCopy = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dp(17), ctx.dp(16), ctx.dp(17), ctx.dp(16)) }
-        deliveryCopy.addView(label("Возврат и обмен          Доставка", 15, true))
-        deliveryCopy.addView(label("Бесплатная доставка от 20 000 ₸\nСрок и условия зависят от региона.", 14, false).apply { setTextColor(muted); setPadding(0, ctx.dp(12), 0, 0) })
-        deliveryCopy.addView(label("↗  Посетить магазин ${product.seller}", 15, true).apply { setPadding(0, ctx.dp(15), 0, 0) })
+        deliveryCopy.addView(label(ctx.getString(R.string.returns_delivery_head), 15, true))
+        deliveryCopy.addView(label(ctx.getString(R.string.free_delivery_text), 14, false).apply { setTextColor(muted); setPadding(0, ctx.dp(12), 0, 0) })
+        deliveryCopy.addView(label(ctx.getString(R.string.visit_store, product.seller), 15, true).apply { setPadding(0, ctx.dp(15), 0, 0) })
         delivery.addView(deliveryCopy); page.addView(delivery)
-        page.addView(label("В наличии: ${product.stock} шт.", 14, true).apply { setTextColor(forest); setPadding(0, ctx.dp(14), 0, ctx.dp(8)) })
+        page.addView(label(ctx.getString(R.string.in_stock_n, product.stock), 14, true).apply { setTextColor(forest); setPadding(0, ctx.dp(14), 0, ctx.dp(8)) })
         page.addView(MaterialButton(ctx).apply {
-            text = if (product.id in model.compared) "Убрать из сравнения" else "Добавить к сравнению"
+            text = ctx.getString(if (product.id in model.compared) R.string.compare_remove else R.string.compare_add)
             setOnClickListener {
                 val added = model.toggleCompare(product)
-                if (!added && product.id !in model.compared) Toast.makeText(ctx, "Можно сравнить не больше 3 товаров", Toast.LENGTH_SHORT).show()
-                else text = if (added) "Убрать из сравнения" else "Добавить к сравнению"
+                if (!added && product.id !in model.compared) Toast.makeText(ctx, R.string.compare_limit, Toast.LENGTH_SHORT).show()
+                else text = ctx.getString(if (added) R.string.compare_remove else R.string.compare_add)
             }
         }, LinearLayout.LayoutParams(-1, ctx.dp(50)).apply { topMargin = ctx.dp(10) })
 
-        page.addView(label("Вам также понравится", 22, true).apply { setPadding(0, ctx.dp(23), 0, ctx.dp(10)) })
+        page.addView(label(ctx.getString(R.string.you_may_like), 22, true).apply { setPadding(0, ctx.dp(23), 0, ctx.dp(10)) })
         val relatedScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false }
         val related = horizontal()
         model.products.filter { it.id != product.id }.take(5).forEach { suggested ->

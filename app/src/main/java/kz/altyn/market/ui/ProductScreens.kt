@@ -128,28 +128,14 @@ private class LegacyProductDetailFragment : Fragment() {
     }
 }
 
-class SavedProductsFragment : Fragment() {
-    private val model: ShopViewModel by activityViewModels()
-    override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, state: Bundle?): View {
-        val page = basePage("Избранное")
-        val title = page.getChildAt(0) as? TextView
-        val header = row()
-        header.addView(action("‹", 44) { parentFragmentManager.popBackStack() })
-        header.addView(label("Избранное", 26, true).apply { setPadding(dp(8), 0, 0, dp(16)) })
-        page.removeView(title)
-        page.addView(header, 0)
-        val list = productListPage("", model.products.filter { it.id in model.favorites }, "Нажмите ♡ на карточке, чтобы сохранить понравившиеся товары.") { product -> model.toggleFavorite(product); (activity as? MainActivity)?.openFavorites() } as LinearLayout
-        while (list.childCount > 0) { val child = list.getChildAt(0); list.removeViewAt(0); if (child !is TextView || child.text.isNotBlank()) page.addView(child) }
-        return page
-    }
-}
+// SavedProductsFragment переехал в SavedProductsFragment.kt (новый дизайн с коллекциями).
 
 class CompareProductsFragment : Fragment() {
     private val model: ShopViewModel by activityViewModels()
     override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, state: Bundle?): View {
-        val page = basePage("Сравнение")
+        val page = basePage(getString(R.string.compare_title))
         val selected = model.products.filter { it.id in model.compared }
-        if (selected.isEmpty()) page.addView(label("Добавьте товары кнопкой «Сравнить» в карточке товара. Можно выбрать до трёх.", 15, false).apply { setTextColor(muted) })
+        if (selected.isEmpty()) page.addView(label(getString(R.string.compare_empty), 15, false).apply { setTextColor(muted) })
         else {
             val scroll = android.widget.HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = false }
             val columns = row()
@@ -162,10 +148,10 @@ class CompareProductsFragment : Fragment() {
                 val image = ImageView(requireContext()).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = product.name; layoutParams = LinearLayout.LayoutParams(-1, dp(155)) }
                 product.imageUrl?.takeIf(String::isNotBlank)?.let { ProductImageLoader.load(image, it) }
                 col.addView(image)
-                listOf(product.name to true, "Цена   ${product.price}" to true, "Рейтинг   ${productRatingSummary(product)}" to false, "Категория   ${product.category}" to false, "Продавец   ${product.seller}" to false, "Остаток   ${product.stock} шт." to false).forEach { (value, bold) ->
+                listOf(product.name to true, getString(R.string.cmp_price, product.price) to true, getString(R.string.cmp_rating, productRatingSummary(requireContext(), product)) to false, getString(R.string.cmp_category, categoryLabelL10n(product.category)) to false, getString(R.string.cmp_seller, product.seller) to false, getString(R.string.cmp_stock, product.stock) to false).forEach { (value, bold) ->
                     col.addView(label(value, if (bold) 14 else 12, bold).apply { setPadding(0, dp(9), 0, dp(3)) })
                 }
-                col.addView(action("Убрать из сравнения", 42) { model.removeFromCompare(product); (activity as? MainActivity)?.openCompare() })
+                col.addView(action(getString(R.string.compare_remove), 42) { model.removeFromCompare(product); (activity as? MainActivity)?.openCompare() })
                 columns.addView(col)
             }
             scroll.addView(columns); page.addView(scroll)
@@ -224,3 +210,16 @@ private fun Fragment.action(textValue: String, height: Int, click: () -> Unit) =
 private fun Fragment.rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
 private fun Fragment.pill() = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = dp(20).toFloat() }
 
+
+/** Подпись категории на языке интерфейса (данные категорий хранятся по-русски). */
+private fun Fragment.categoryLabelL10n(label: String): String = when (label) {
+    "Красота" -> getString(R.string.cat_beauty)
+    "Дом" -> getString(R.string.cat_home)
+    "Стиль" -> getString(R.string.cat_style)
+    "Подарки" -> getString(R.string.cat_gifts)
+    "Украшения" -> getString(R.string.cat_jewelry)
+    "Для детей" -> getString(R.string.cat_kids)
+    "Спорт" -> getString(R.string.cat_sport)
+    "Еда" -> getString(R.string.cat_food)
+    else -> label
+}

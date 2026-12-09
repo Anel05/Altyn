@@ -1,122 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Личный кабинет в стиле Shop: профиль, «Сохранённое» и «Подписки», Seller Studio,
+     недавно смотрели, история заказов, настройки и выход. Данные заполняет ProfileFragment. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF7F2"
-    android:fillViewport="true">
+    android:background="@color/altyn_warm_white"
+    android:clipToPadding="false"
+    android:scrollbars="none"
+    android:tag="nav_inset">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Мой профиль"
-            android:textColor="#263D30"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+        <FrameLayout android:id="@+id/profile_back" android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/bg_home_circle" android:clickable="true" android:focusable="true" android:contentDescription="@string/back">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_left" app:tint="@color/altyn_graphite" />
+        </FrameLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/profile_settings"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent" android:layout_height="52dp"
-            android:gravity="start|center_vertical" android:text="Настройки и адреса"
-            android:textAllCaps="false" android:textColor="#263D30" />
+        <!-- Профиль -->
+        <LinearLayout android:id="@+id/profile_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:background="@drawable/bg_profile_card" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:padding="18dp">
+            <TextView android:id="@+id/profile_initial" android:layout_width="64dp" android:layout_height="64dp" android:background="@drawable/bg_profile_avatar" android:gravity="center" android:textColor="#FFFFFF" android:textSize="24sp" android:fontVariationSettings="'wght' 500" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/profile_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="@string/buyer" android:textColor="@color/altyn_graphite" android:textSize="20sp" android:fontVariationSettings="'wght' 600" />
+                <TextView android:id="@+id/profile_email" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:ellipsize="end" android:maxLines="1" android:textColor="@color/altyn_field_hint" android:textSize="14sp" />
+            </LinearLayout>
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_graphite" />
+        </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/profile_about"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent" android:layout_height="52dp"
-            android:gravity="start|center_vertical" android:text="О приложении"
-            android:textAllCaps="false" android:textColor="#263D30" />
+        <!-- Сохранённое и Подписки -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="14dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/profile_saved" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_profile_card" android:clickable="true" android:focusable="true" android:orientation="vertical" android:padding="18dp">
+                <FrameLayout android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/bg_soft_circle">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_heart" app:tint="@color/altyn_graphite" />
+                </FrameLayout>
+                <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tab_saved" android:textColor="@color/altyn_graphite" android:textSize="17sp" android:fontVariationSettings="'wght' 500" />
+                <TextView android:id="@+id/profile_saved_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/altyn_field_hint" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/profile_following" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_profile_card" android:clickable="true" android:focusable="true" android:orientation="vertical" android:padding="18dp">
+                <FrameLayout android:id="@+id/profile_following_logos" android:layout_width="wrap_content" android:layout_height="56dp" />
+                <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tab_following" android:textColor="@color/altyn_graphite" android:textSize="17sp" android:fontVariationSettings="'wght' 500" />
+                <TextView android:id="@+id/profile_following_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/soon" android:textColor="@color/altyn_field_hint" android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
 
-        <TextView
-            android:id="@+id/profile_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="Покупатель"
-            android:textColor="#263D30"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+        <!-- Seller Studio -->
+        <LinearLayout android:id="@+id/profile_store_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/bg_profile_seller" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:padding="20dp">
+            <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/bg_gift_halo">
+                <ImageView android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_store" app:tint="#F4E6C2" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.12" android:text="SELLER STUDIO" android:textColor="#E9CF8E" android:textSize="11sp" android:fontVariationSettings="'wght' 600" />
+                <TextView android:id="@+id/profile_store_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/open_your_store" android:textColor="#FFFFFF" android:textSize="19sp" android:fontVariationSettings="'wght' 600" />
+                <TextView android:id="@+id/profile_store_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/store_subtitle_short" android:textColor="#D9E4DC" android:textSize="13sp" />
+            </LinearLayout>
+            <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="10dp" android:background="@drawable/bg_gift_bubble">
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_arrow_right" app:tint="#1F4D3A" />
+            </FrameLayout>
+        </LinearLayout>
 
-        <TextView
-            android:id="@+id/profile_email"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#77776F"
-            android:textSize="14sp" />
+        <!-- Недавно смотрели -->
+        <LinearLayout android:id="@+id/profile_recent_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:id="@+id/profile_recent_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="6dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="-0.02" android:text="@string/recently_viewed" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:fontVariationSettings="'wght' 600" />
+        </LinearLayout>
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:clipToPadding="false" android:scrollbars="none">
+                <LinearLayout android:id="@+id/profile_recent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="28dp"
-            android:layout_marginBottom="24dp"
-            android:background="#E7E2D8" />
+        <!-- История заказов -->
+        <LinearLayout android:id="@+id/profile_orders_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="6dp" android:clickable="true" android:focusable="true">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="-0.02" android:text="@string/order_history" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:fontVariationSettings="'wght' 600" />
+                <FrameLayout android:layout_width="30dp" android:layout_height="30dp" android:layout_marginStart="10dp" android:background="@drawable/bg_soft_circle">
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_graphite" />
+                </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/profile_orders" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/bg_profile_card" android:orientation="vertical" android:paddingVertical="6dp" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Покупки"
-            android:textColor="#263D30"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        <!-- Способы оплаты (демо) -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:paddingHorizontal="6dp" android:letterSpacing="-0.02" android:text="@string/payment_methods" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:fontVariationSettings="'wght' 600" />
+        <FrameLayout android:id="@+id/profile_payment_cards" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/profile_orders_button"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:gravity="start|center_vertical"
-            android:text="Мои заказы"
-            android:textAllCaps="false"
-            android:textColor="#263D30"
-            android:textSize="16sp" />
+        <!-- Настройки -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:background="@drawable/bg_profile_card" android:orientation="vertical" android:paddingVertical="6dp">
+            <LinearLayout android:id="@+id/profile_address" android:layout_width="match_parent" android:layout_height="60dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_pin" app:tint="@color/altyn_graphite" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_weight="1" android:text="@string/delivery_address" android:textColor="@color/altyn_graphite" android:textSize="16sp" />
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_field_hint" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="58dp" android:layout_marginEnd="20dp" android:background="@color/altyn_card_border" />
+            <LinearLayout android:id="@+id/profile_orders_row" android:layout_width="match_parent" android:layout_height="60dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_package" app:tint="@color/altyn_graphite" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_weight="1" android:text="@string/my_orders" android:textColor="@color/altyn_graphite" android:textSize="16sp" />
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_field_hint" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="58dp" android:layout_marginEnd="20dp" android:background="@color/altyn_card_border" />
+            <LinearLayout android:id="@+id/profile_language" android:layout_width="match_parent" android:layout_height="60dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_globe" app:tint="@color/altyn_graphite" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_weight="1" android:text="@string/language" android:textColor="@color/altyn_graphite" android:textSize="16sp" />
+                <TextView android:id="@+id/profile_language_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_field_hint" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="58dp" android:layout_marginEnd="20dp" android:background="@color/altyn_card_border" />
+            <LinearLayout android:id="@+id/profile_about" android:layout_width="match_parent" android:layout_height="60dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_info" app:tint="@color/altyn_graphite" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_weight="1" android:text="@string/about_app" android:textColor="@color/altyn_graphite" android:textSize="16sp" />
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_right" app:tint="@color/altyn_field_hint" />
+            </LinearLayout>
+        </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="24dp"
-            android:background="#E7E2D8" />
+        <LinearLayout android:id="@+id/profile_logout" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_gravity="center_horizontal" android:layout_marginTop="26dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="16dp">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_logout" app:tint="@color/altyn_warning" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/sign_out" android:textColor="@color/altyn_warning" android:textSize="17sp" android:fontVariationSettings="'wght' 500" />
+        </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Для продавцов"
-            android:textColor="#263D30"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/profile_store_button"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="14dp"
-            android:backgroundTint="#1F4D3A"
-            android:text="Открыть магазин"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            app:cornerRadius="14dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/profile_logout"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="24dp"
-            android:text="Выйти из аккаунта"
-            android:textAllCaps="false"
-            android:textColor="#A34B43"
-            android:textSize="15sp" />
-
+        <TextView android:id="@+id/profile_version" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:textColor="@color/altyn_field_hint" android:textSize="13sp" />
     </LinearLayout>
 </ScrollView>

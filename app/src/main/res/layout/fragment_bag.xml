@@ -1,15 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/altyn_warm_white" android:gravity="top" android:orientation="vertical" android:padding="20dp">
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="start" android:layout_marginBottom="24dp" android:text="Корзина" android:textColor="@color/altyn_graphite" android:textSize="31sp" android:textStyle="bold" />
-  <LinearLayout android:id="@+id/bag_empty_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical">
-    <TextView android:layout_width="116dp" android:layout_height="116dp" android:background="@drawable/bg_category_home" android:gravity="center" android:text="✧" android:textColor="@color/altyn_forest_green" android:textSize="56sp" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:gravity="center" android:text="Здесь скоро будут ваши находки" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:textStyle="bold" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:gravity="center" android:text="Добавляйте любимые товары в корзину — мы бережно сохраним их здесь." android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
-  </LinearLayout>
-  <LinearLayout android:id="@+id/bag_content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone">
-    <TextView android:id="@+id/bag_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:textColor="@color/altyn_graphite" android:textSize="16sp" android:textStyle="bold" />
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true"><LinearLayout android:id="@+id/bag_cart_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" /></ScrollView>
-    <com.google.android.material.button.MaterialButton android:id="@+id/bag_checkout" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="18dp" android:text="Перейти к оформлению" />
-  </LinearLayout>
-  <com.google.android.material.button.MaterialButton android:id="@+id/continue_shopping" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="24dp" android:text="Перейти к покупкам" />
-</LinearLayout>
+<!-- Корзина: на фоне падает снег (SnowView), товары сгруппированы по брендам. Заполняет BagFragment. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/altyn_warm_white">
+
+    <kz.altyn.market.ui.SnowView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- tag="nav_inset": снег идёт на весь экран, а контент поднимается над навбаром -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp"
+        android:tag="nav_inset">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="6dp"
+            android:letterSpacing="-0.03"
+            android:text="@string/nav_cart"
+            android:textColor="@color/altyn_graphite"
+            android:textSize="31sp"
+            android:fontVariationSettings="'wght' 600" />
+
+        <LinearLayout android:id="@+id/bag_empty_state" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <FrameLayout android:layout_width="104dp" android:layout_height="104dp" android:background="@drawable/bg_soft_circle">
+                <ImageView android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_nav_bag" android:tint="@color/altyn_sage_green" />
+            </FrameLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:gravity="center" android:text="@string/cart_empty_title" android:textColor="@color/altyn_graphite" android:textSize="21sp" android:fontVariationSettings="'wght' 600" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:gravity="center" android:paddingHorizontal="16dp" android:text="@string/cart_empty_text" android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/continue_shopping" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="28dp" android:backgroundTint="#1F4D3A" android:insetTop="0dp" android:insetBottom="0dp" android:text="@string/go_shopping" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="16sp" app:cornerRadius="28dp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/bag_content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/bag_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="14dp" android:paddingHorizontal="6dp" android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
+            <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false" android:scrollbars="none">
+                <LinearLayout android:id="@+id/bag_cart_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            </ScrollView>
+            <LinearLayout android:id="@+id/bag_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_profile_card" android:orientation="vertical" android:padding="18dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/total" android:textColor="@color/altyn_graphite" android:textSize="18sp" android:fontVariationSettings="'wght' 500" />
+                    <TextView android:id="@+id/bag_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/altyn_graphite" android:textSize="18sp" android:fontVariationSettings="'wght' 600" />
+                </LinearLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/bag_checkout" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:backgroundTint="#1F4D3A" android:insetTop="0dp" android:insetBottom="0dp" android:text="@string/to_checkout" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="16sp" app:cornerRadius="28dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
