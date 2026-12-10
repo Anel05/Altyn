@@ -66,22 +66,22 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/01_splash.png" width="200"><br><sub>Заставка</sub></td>
-    <td align="center"><img src="docs/screenshots/02_home.png" width="200"><br><sub>Лента «Для вас»</sub></td>
-    <td align="center"><img src="docs/screenshots/03_stories.png" width="200"><br><sub>Сторис бренда</sub></td>
-    <td align="center"><img src="docs/screenshots/04_product.png" width="200"><br><sub>Карточка товара</sub></td>
+    <td align="center"><img src="docs/01_splash.png" width="200"><br><sub>Заставка</sub></td>
+    <td align="center"><img src="docs/02_home.png" width="200"><br><sub>Лента «Для вас»</sub></td>
+    <td align="center"><img src="docs/03_stories.png" width="200"><br><sub>Сторис бренда</sub></td>
+    <td align="center"><img src="docs/04_product.png" width="200"><br><sub>Карточка товара</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05_store.png" width="200"><br><sub>Витрина магазина</sub></td>
-    <td align="center"><img src="docs/screenshots/06_gift_ai.png" width="200"><br><sub>ИИ-помощник</sub></td>
-    <td align="center"><img src="docs/screenshots/07_checkout.png" width="200"><br><sub>Оформление заказа</sub></td>
-    <td align="center"><img src="docs/screenshots/08_orders.png" width="200"><br><sub>Мои заказы</sub></td>
+    <td align="center"><img src="docs/05_store.png" width="200"><br><sub>Витрина магазина</sub></td>
+    <td align="center"><img src="docs/06_gift_ai.png" width="200"><br><sub>ИИ-помощник</sub></td>
+    <td align="center"><img src="docs/07_checkout.png" width="200"><br><sub>Оформление заказа</sub></td>
+    <td align="center"><img src="docs/08_orders.png" width="200"><br><sub>Мои заказы</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/09_notifications.png" width="200"><br><sub>Уведомления</sub></td>
-    <td align="center"><img src="docs/screenshots/10_seller_studio.png" width="200"><br><sub>Seller Studio</sub></td>
-    <td align="center"><img src="docs/screenshots/11_categories.png" width="200"><br><sub>Категории</sub></td>
-    <td align="center"><img src="docs/screenshots/12_dark.png" width="200"><br><sub>Тёмная тема</sub></td>
+    <td align="center"><img src="docs/09_notifications.png" width="200"><br><sub>Уведомления</sub></td>
+    <td align="center"><img src="docs/10_seller_studio.png" width="200"><br><sub>Seller Studio</sub></td>
+    <td align="center"><img src="docs/11_categories.png" width="200"><br><sub>Категории</sub></td>
+    <td align="center"><img src="docs/12_dark.png" width="200"><br><sub>Тёмная тема</sub></td>
   </tr>
 </table>
 
