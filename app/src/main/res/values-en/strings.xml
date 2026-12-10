@@ -149,6 +149,13 @@
     <string name="order_history">Order history</string>
     <string name="payment_methods">Payment methods</string>
     <string name="about_app">About the app</string>
+    <string name="about_tagline">A marketplace of trusted brands from Kazakhstan and the world</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_authors_title">Authors</string>
+    <string name="about_role_1">Buyer interface and design</string>
+    <string name="about_role_2">Data, backend and Seller Studio</string>
+    <string name="about_description">Altyn (“gold” in Kazakh) brings trusted local and international brands together. A feed, stories, follows, an AI gift helper and easy orders — everything to find special things without fakes.\n\nCourse project for “Mobile App Development”, Satbayev University.</string>
+    <string name="about_made_with">Made with ❤ in Kazakhstan · 2026</string>
     <string name="sign_out">Sign out</string>
     <string name="language">Language</string>
     <string name="search_history">Search history</string>

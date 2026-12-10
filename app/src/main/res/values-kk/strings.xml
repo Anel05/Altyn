@@ -149,6 +149,13 @@
     <string name="order_history">Тапсырыстар тарихы</string>
     <string name="payment_methods">Төлем тәсілдері</string>
     <string name="about_app">Қосымша туралы</string>
+    <string name="about_tagline">Қазақстан мен әлемнің тексерілген брендтерінің маркетплейсі</string>
+    <string name="about_version">Нұсқа %1$s</string>
+    <string name="about_authors_title">Авторлар</string>
+    <string name="about_role_1">Сатып алушы интерфейсі және дизайн</string>
+    <string name="about_role_2">Деректер, бэкенд және Seller Studio</string>
+    <string name="about_description">Altyn (қазақша «алтын») тексерілген брендтерді бір жерге жинайды: жергілікті және шетелдік. Лента, сторис, сүйікті дүкендерге жазылу, сыйлық таңдайтын ЖИ-көмекші және ыңғайлы тапсырыстар — жалғансыз ерекше заттарды табу үшін.\n\n«Мобильді қосымшаларды әзірлеу» пәні бойынша курстық жұмыс, Satbayev University.</string>
+    <string name="about_made_with">Қазақстанда ❤ жасалған · 2026</string>
     <string name="sign_out">Аккаунттан шығу</string>
     <string name="language">Тіл</string>
     <string name="search_history">Іздеу тарихы</string>

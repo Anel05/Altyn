@@ -2,6 +2,7 @@ package kz.altyn.market.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -58,7 +59,9 @@ object NotificationHub {
         val time: Long,
         val read: Boolean,
         /** orderId (заказы) или числовой id товара (новинки). */
-        val target: String
+        val target: String,
+        /** Фото товара из заказа или новинки — показываем вместо значка. */
+        val image: String = ""
     )
 
     private const val PREFS = "altyn_notifications"
@@ -140,6 +143,7 @@ object NotificationHub {
 
     private fun noticeFor(context: Context, order: Order, before: String, asSeller: Boolean): Notice? {
         val number = order.number()
+        val photo = order.items.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl.orEmpty()
         val id = "${order.orderId}:${order.status}:${if (asSeller) "s" else "b"}"
         val time = System.currentTimeMillis()
         if (asSeller) {
@@ -149,10 +153,10 @@ object NotificationHub {
                     Notice(id, Type.NEW_ORDER,
                         context.getString(R.string.notif_new_order_title, money(order.total)),
                         context.getString(R.string.notif_new_order_body, number, context.resources.getQuantityString(R.plurals.products, count, count)),
-                        time, false, order.orderId)
+                        time, false, order.orderId, photo)
                 }
                 order.status == "CANCELLED" && before.isNotEmpty() -> Notice(id, Type.CANCELLED,
-                    context.getString(R.string.notif_cancelled_title), number, time, false, order.orderId)
+                    context.getString(R.string.notif_cancelled_title), number, time, false, order.orderId, photo)
                 else -> null
             }
         }
@@ -160,11 +164,11 @@ object NotificationHub {
         if (before.isEmpty()) return null
         return when (order.status) {
             "PROCESSING" -> Notice(id, Type.PACKING, context.getString(R.string.notif_processing_title, number),
-                context.getString(R.string.notif_processing_body), time, false, order.orderId)
+                context.getString(R.string.notif_processing_body), time, false, order.orderId, photo)
             "SHIPPED" -> Notice(id, Type.SHIPPED, context.getString(R.string.notif_shipped_title, number),
-                context.getString(R.string.notif_shipped_body), time, false, order.orderId)
+                context.getString(R.string.notif_shipped_body), time, false, order.orderId, photo)
             "DELIVERED" -> Notice(id, Type.DELIVERED, context.getString(R.string.notif_delivered_title, number),
-                context.getString(R.string.notif_delivered_body), time, false, order.orderId)
+                context.getString(R.string.notif_delivered_body), time, false, order.orderId, photo)
             else -> null
         }
     }
@@ -183,7 +187,7 @@ object NotificationHub {
             .forEach { p ->
                 add(context, Notice("arrival:${p.firestoreId}", Type.ARRIVAL,
                     context.getString(R.string.notif_arrival_title, p.seller), p.name,
-                    System.currentTimeMillis(), false, p.id.toString()), showBanner = true)
+                    System.currentTimeMillis(), false, p.id.toString(), p.imageUrl.orEmpty()), showBanner = true)
             }
     }
 
@@ -198,7 +202,7 @@ object NotificationHub {
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             runCatching {
                 Notice(o.getString("id"), Type.valueOf(o.getString("type")), o.getString("title"), o.getString("body"),
-                    o.getLong("time"), o.optBoolean("read"), o.optString("target"))
+                    o.getLong("time"), o.optBoolean("read"), o.optString("target"), o.optString("image"))
             }.getOrNull()
         }
     }
@@ -207,7 +211,7 @@ object NotificationHub {
         val array = JSONArray()
         list.take(MAX_NOTICES).forEach { n ->
             array.put(JSONObject().put("id", n.id).put("type", n.type.name).put("title", n.title).put("body", n.body)
-                .put("time", n.time).put("read", n.read).put("target", n.target))
+                .put("time", n.time).put("read", n.read).put("target", n.target).put("image", n.image))
         }
         prefs(context).edit().putString(userKey("notif_list"), array.toString()).apply()
         refreshUnread(context)
@@ -244,7 +248,7 @@ object NotificationHub {
     fun style(type: Type): Pair<Int, Int> = when (type) {
         Type.PACKING -> R.drawable.ic_line_package to 0xFFC9A24B.toInt()
         Type.SHIPPED -> R.drawable.ic_line_pin to 0xFF2E4A7D.toInt()
-        Type.DELIVERED -> R.drawable.ic_fill_sparkle to 0xFF1F4D3A.toInt()
+        Type.DELIVERED -> R.drawable.ic_line_gift to 0xFF1F4D3A.toInt()
         Type.NEW_ORDER -> R.drawable.ic_nav_bag to 0xFF1F4D3A.toInt()
         Type.CANCELLED -> R.drawable.ic_line_close to 0xFFA05252.toInt()
         Type.ARRIVAL -> R.drawable.ic_fill_heart to 0xFFE98FA4.toInt()
@@ -258,6 +262,41 @@ private fun TextView.noticeFont(size: Float, weight: Int, colorRes: Int) {
     typeface = ResourcesCompat.getFont(context, R.font.inter)
     setFontVariationSettings("'wght' $weight")
     setTextColor(ContextCompat.getColor(context, colorRes))
+}
+
+/**
+ * Фото товара (скруглённый квадрат) с маленьким значком типа в углу.
+ * Если фото нет — цветной кружок со значком.
+ */
+private fun noticeVisual(context: Context, notice: NotificationHub.Notice, sizeDp: Int, fallbackImage: String = ""): View {
+    val image = notice.image.ifBlank { fallbackImage }
+    if (image.isBlank()) return noticeIcon(context, notice.type, sizeDp)
+    val (icon, tone) = NotificationHub.style(notice.type)
+    return FrameLayout(context).apply {
+        clipChildren = false
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                cornerRadius = context.dpx(14).toFloat()
+                setColor(ContextCompat.getColor(context, R.color.altyn_tab_track))
+            }
+            clipToOutline = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            ProductImageLoader.load(this, image)
+        }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(0, 0, context.dpx(4), context.dpx(4)) })
+        addView(FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(tone)
+                setStroke(context.dpx(2), ContextCompat.getColor(context, R.color.altyn_card_white))
+            }
+            elevation = context.dpx(2).toFloat()
+            addView(ImageView(context).apply {
+                setImageResource(icon)
+                setColorFilter(Color.WHITE)
+            }, FrameLayout.LayoutParams(context.dpx(11), context.dpx(11), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(context.dpx(22), context.dpx(22), Gravity.BOTTOM or Gravity.END))
+    }
 }
 
 /** Цветной кружок с иконкой типа уведомления. */
@@ -299,7 +338,7 @@ object NoticeBanner {
             }
             elevation = activity.dpx(12).toFloat()
         }
-        card.addView(noticeIcon(activity, notice.type, 44), LinearLayout.LayoutParams(activity.dpx(44), activity.dpx(44)))
+        card.addView(noticeVisual(activity, notice, 46), LinearLayout.LayoutParams(activity.dpx(46), activity.dpx(46)))
         card.addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(activity.dpx(12), 0, 0, 0)
@@ -374,6 +413,14 @@ class NotificationsFragment : Fragment() {
                 NotificationHub.unread.collect { render(page) }
             }
         }
+        // Подгружаем заказы, чтобы у старых уведомлений тоже появились фото товаров
+        viewLifecycleOwner.lifecycleScope.launch {
+            val model = (activity as? MainActivity)?.shopViewModel ?: return@launch
+            if (model.buyerOrders.value.isEmpty()) {
+                runCatching { model.loadBuyerOrders() }
+                if (isAdded && getView() != null && view.isAttachedToWindow) render(page)
+            }
+        }
     }
 
     private fun render(page: LinearLayout) {
@@ -397,12 +444,21 @@ class NotificationsFragment : Fragment() {
             addView(TextView(context).apply {
                 text = getString(R.string.notifications_title)
                 noticeFont(24f, 600, R.color.altyn_graphite)
-                setPadding(context.dpx(14), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+                // всегда в одну строку: если не влезает — шрифт уменьшается, а не переносится буква
+                maxLines = 1
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this, 16, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                setPadding(context.dpx(14), 0, context.dpx(8), 0)
+            }, LinearLayout.LayoutParams(0, context.dpx(40), 1f).apply { gravity = Gravity.CENTER_VERTICAL })
             if (notices.any { !it.read }) addView(TextView(context).apply {
                 text = getString(R.string.notif_read_all)
-                noticeFont(14f, 600, R.color.altyn_forest_green)
-                setPadding(context.dpx(8), context.dpx(8), 0, context.dpx(8))
+                noticeFont(13f, 600, R.color.altyn_forest_green)
+                maxLines = 1
+                setPadding(context.dpx(12), context.dpx(8), context.dpx(12), context.dpx(8))
+                background = GradientDrawable().apply {
+                    cornerRadius = context.dpx(18).toFloat()
+                    setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ContextCompat.getColor(context, R.color.altyn_forest_green), 0x1A))
+                }
                 setOnClickListener { NotificationHub.markAllRead(context) }
             })
         })
@@ -467,7 +523,10 @@ class NotificationsFragment : Fragment() {
                 setColor(ContextCompat.getColor(context, if (notice.read) R.color.altyn_card_white else R.color.altyn_tint_sand))
                 setStroke(context.dpx(1), ContextCompat.getColor(context, R.color.altyn_card_border))
             }
-            addView(noticeIcon(context, notice.type, 46), LinearLayout.LayoutParams(context.dpx(46), context.dpx(46)))
+            // для старых уведомлений без фото подставляем фото из заказа, если он загружен
+            val fallback = (activity as? MainActivity)?.shopViewModel?.buyerOrders?.value
+                ?.firstOrNull { it.orderId == notice.target }?.items?.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl.orEmpty()
+            addView(noticeVisual(context, notice, 56, fallback), LinearLayout.LayoutParams(context.dpx(56), context.dpx(56)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(context.dpx(12), 0, context.dpx(8), 0)

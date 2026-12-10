@@ -142,9 +142,11 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                 shopViewModel.followedStoreIds.collect { renderSaved(view, shopViewModel.products) }
             }
         }
-        viewLifecycleOwner.lifecycleScope.launch {
+        // Экран могли закрыть, пока грузились заказы: тогда ничего не рисуем (иначе — вылет).
+        val owner = viewLifecycleOwner
+        owner.lifecycleScope.launch {
             runCatching { shopViewModel.loadBuyerOrders() }
-            if (viewLifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
+            if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) && isAdded && getView() != null) {
                 renderOrders(view, shopViewModel.products)
             }
         }
@@ -236,6 +238,34 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         val saved = products.filter { it.id in shopViewModel.favorites }
         root.findViewById<TextView>(R.id.profile_saved_count).text =
             if (saved.isEmpty()) getString(R.string.empty_yet) else resources.getQuantityString(R.plurals.products, saved.size, saved.size)
+        // Веер из фото сохранённых товаров: карточки внахлёст, чуть повёрнуты
+        val stack = root.findViewById<FrameLayout>(R.id.profile_saved_stack)
+        val photos = saved.filter { !it.imageUrl.isNullOrBlank() }.take(4)
+        val stackKey = photos.joinToString { it.id.toString() }
+        if (stack.tag != stackKey) {
+            stack.tag = stackKey
+            stack.removeAllViews()
+            if (photos.isEmpty()) {
+                stack.addView(softCircle(R.drawable.ic_line_heart), FrameLayout.LayoutParams(dp(56), dp(56)))
+            } else {
+                val step = dp(25)
+                photos.forEachIndexed { i, product ->
+                    val tile = thumbnail(product.imageUrl, product.name, 16).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(16).toFloat()
+                            setColor(color(R.color.altyn_tab_track))
+                            setStroke(dp(2), color(R.color.altyn_card_white))
+                        }
+                        elevation = dp(2 + i).toFloat()
+                        rotation = if (i % 2 == 0) -5f else 4f
+                        alpha = 0f
+                        translationX = -dp(14).toFloat()
+                    }
+                    stack.addView(tile, FrameLayout.LayoutParams(dp(58), dp(64)).apply { marginStart = i * step })
+                    tile.animate().alpha(1f).translationX(0f).setStartDelay(60L * i).setDuration(320).start()
+                }
+            }
+        }
 
         // Карточка «Подписки»: логотипы брендов, на которые подписан покупатель, и их число.
         val followed = shopViewModel.followedStoreIds.value
@@ -249,8 +279,8 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             logos.addView(softCircle(R.drawable.ic_line_store), FrameLayout.LayoutParams(dp(56), dp(56)))
         } else {
             brands.forEachIndexed { i, product ->
-                logos.addView(logoCircle(product.seller, product.storeLogoUrl), FrameLayout.LayoutParams(dp(56), dp(56)).apply {
-                    marginStart = dp(i * 38)
+                logos.addView(logoCircle(product.seller, product.storeLogoUrl), FrameLayout.LayoutParams(dp(64), dp(64)).apply {
+                    marginStart = dp(i * 44)
                 })
             }
         }

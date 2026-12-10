@@ -33,17 +33,16 @@
         </LinearLayout>
 
         <!-- Сохранённое и Подписки -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="14dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="160dp" android:layout_marginTop="14dp" android:orientation="horizontal" android:clipChildren="false">
             <LinearLayout android:id="@+id/profile_saved" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_profile_card" android:clickable="true" android:focusable="true" android:orientation="vertical" android:padding="18dp">
-                <FrameLayout android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/bg_soft_circle">
-                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_heart" app:tint="@color/altyn_graphite" />
-                </FrameLayout>
+                <!-- Веер из фото сохранённых товаров (заполняет ProfileFragment.renderSaved) -->
+                <FrameLayout android:id="@+id/profile_saved_stack" android:layout_width="match_parent" android:layout_height="64dp" android:clipChildren="false" />
                 <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tab_saved" android:textColor="@color/altyn_graphite" android:textSize="17sp" android:fontVariationSettings="'wght' 500" />
                 <TextView android:id="@+id/profile_saved_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/altyn_field_hint" android:textSize="13sp" />
             </LinearLayout>
             <LinearLayout android:id="@+id/profile_following" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_profile_card" android:clickable="true" android:focusable="true" android:orientation="vertical" android:padding="18dp">
-                <FrameLayout android:id="@+id/profile_following_logos" android:layout_width="wrap_content" android:layout_height="56dp" />
+                <FrameLayout android:id="@+id/profile_following_logos" android:layout_width="wrap_content" android:layout_height="64dp" />
                 <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tab_following" android:textColor="@color/altyn_graphite" android:textSize="17sp" android:fontVariationSettings="'wght' 500" />
                 <TextView android:id="@+id/profile_following_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/soon" android:textColor="@color/altyn_field_hint" android:textSize="13sp" />
