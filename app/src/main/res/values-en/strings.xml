@@ -211,6 +211,10 @@
     <string name="geo_failed">Couldn\'t get your location. Check GPS and try again.</string>
     <string name="geo_no_permission">No permission to access location.</string>
     <string name="geo_address_failed">Couldn\'t get the address. Please enter it manually.</string>
+    <string name="geo_detecting">⌖  Finding your address…</string>
+    <string name="geo_off_title">Location is off</string>
+    <string name="geo_off_text">Turn on location in your phone settings to detect the address automatically.</string>
+    <string name="geo_open_settings">Open settings</string>
     <string name="geo_manual">Without permission you can enter the address manually.</string>
     <string name="orders_multi">%1$s: %2$s</string>
     <string name="order_placed">Order placed!</string>

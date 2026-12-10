@@ -214,6 +214,10 @@
     <string name="geo_failed">Не удалось определить геопозицию. Проверьте GPS и попробуйте ещё раз.</string>
     <string name="geo_no_permission">Нет разрешения на доступ к геопозиции.</string>
     <string name="geo_address_failed">Адрес не удалось получить. Введите его вручную.</string>
+    <string name="geo_detecting">⌖  Определяем адрес…</string>
+    <string name="geo_off_title">Геолокация выключена</string>
+    <string name="geo_off_text">Включите геолокацию в настройках телефона, чтобы определить адрес автоматически.</string>
+    <string name="geo_open_settings">Открыть настройки</string>
     <string name="geo_manual">Без разрешения адрес можно ввести вручную.</string>
     <string name="orders_multi">%1$s: %2$s</string>
     <string name="order_placed">Заказ оформлен!</string>
