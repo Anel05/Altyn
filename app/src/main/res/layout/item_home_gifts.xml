@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Блок «Найдите идеальный подарок». Анимации запускает HomeFragment.startGiftAnimations(). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/gift_block"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="28dp"
+    android:paddingBottom="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:letterSpacing="-0.03"
+        android:lineSpacingMultiplier="0.95"
+        android:text="@string/gift_title"
+        android:textColor="#1F4D3A"
+        android:textSize="30sp"
+        android:fontVariationSettings="'wght' 600" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:paddingHorizontal="8dp"
+        android:text="@string/gift_subtitle"
+        android:textColor="#4A4F4C"
+        android:textSize="14sp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="300dp"
+        android:layout_marginTop="6dp"
+        android:clipChildren="false">
+
+        <View android:id="@+id/gift_ring" android:layout_width="230dp" android:layout_height="230dp" android:layout_gravity="center" android:background="@drawable/bg_gift_ring" />
+        <View android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="center" android:background="@drawable/bg_gift_ring_inner" />
+        <View android:id="@+id/gift_halo" android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="center" android:background="@drawable/bg_gift_halo" />
+        <FrameLayout android:id="@+id/gift_orb" android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="center" android:background="@drawable/bg_gift_orb" android:elevation="4dp">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_gift" />
+        </FrameLayout>
+
+        <ImageView android:id="@+id/gift_bubble_1" android:layout_width="72dp" android:layout_height="72dp" android:layout_gravity="top|start" android:layout_marginStart="10dp" android:layout_marginTop="30dp" android:background="@drawable/bg_gift_bubble" android:elevation="3dp" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+        <ImageView android:id="@+id/gift_bubble_2" android:layout_width="62dp" android:layout_height="62dp" android:layout_gravity="top|end" android:layout_marginEnd="14dp" android:layout_marginTop="22dp" android:background="@drawable/bg_gift_bubble" android:elevation="3dp" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+        <ImageView android:id="@+id/gift_bubble_3" android:layout_width="60dp" android:layout_height="60dp" android:layout_gravity="bottom|start" android:layout_marginStart="26dp" android:layout_marginBottom="18dp" android:background="@drawable/bg_gift_bubble" android:elevation="3dp" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+        <ImageView android:id="@+id/gift_bubble_4" android:layout_width="76dp" android:layout_height="76dp" android:layout_gravity="bottom|end" android:layout_marginEnd="8dp" android:layout_marginBottom="22dp" android:background="@drawable/bg_gift_bubble" android:elevation="3dp" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+        <ImageView android:id="@+id/gift_bubble_5" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="top|center_horizontal" android:layout_marginTop="16dp" android:background="@drawable/bg_gift_bubble" android:elevation="3dp" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+
+        <ImageView android:id="@+id/gift_sparkle_1" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="top|start" android:layout_marginStart="104dp" android:layout_marginTop="78dp" android:importantForAccessibility="no" android:src="@drawable/ic_fill_sparkle" android:tint="#C9A24B" />
+        <ImageView android:id="@+id/gift_sparkle_2" android:layout_width="12dp" android:layout_height="12dp" android:layout_gravity="bottom|end" android:layout_marginEnd="96dp" android:layout_marginBottom="56dp" android:importantForAccessibility="no" android:src="@drawable/ic_fill_sparkle" android:tint="#1F4D3A" />
+        <ImageView android:id="@+id/gift_sparkle_3" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="top|end" android:layout_marginEnd="62dp" android:layout_marginTop="112dp" android:importantForAccessibility="no" android:src="@drawable/ic_fill_sparkle" android:tint="#C9A24B" />
+        <ImageView android:id="@+id/gift_sparkle_4" android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="bottom|start" android:layout_marginStart="96dp" android:layout_marginBottom="44dp" android:importantForAccessibility="no" android:src="@drawable/ic_fill_sparkle" android:tint="#8FAA8B" />
+    </FrameLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/gift_pick"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:backgroundTint="#1F4D3A"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="@string/gift_pick"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:fontVariationSettings="'wght' 500"
+        app:cornerRadius="26dp"
+        />
+</LinearLayout>

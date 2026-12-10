@@ -1,0 +1,116 @@
+{
+  "stores": [
+    {
+      "key": "dala-skin",
+      "name": "Dala Skin",
+      "description": "Уходовая косметика на травах казахстанской степи: шалфей, полынь, облепиха. Небольшие партии, честные составы.",
+      "accentColor": "#7A8F5C",
+      "country": "KZ",
+      "products": [
+        { "key": "serum", "name": "Сыворотка с облепихой", "categoryId": "beauty", "price": 8900, "stock": 25, "description": "Лёгкая сыворотка с маслом облепихи и ниацинамидом. Выравнивает тон и придаёт сияние. 30 мл." },
+        { "key": "cream", "name": "Крем для лица «Степной шалфей»", "categoryId": "beauty", "price": 7500, "stock": 30, "description": "Увлажняющий крем с экстрактом шалфея для нормальной и комбинированной кожи. 50 мл." },
+        { "key": "balm", "name": "Бальзам для губ с мёдом", "categoryId": "beauty", "price": 2400, "stock": 60, "description": "Питательный бальзам на пчелином воске и горном мёде. Подходит для зимы." },
+        { "key": "soap", "name": "Мыло ручной работы «Полынь»", "categoryId": "beauty", "price": 1900, "oldPrice": 2500, "stock": 40, "description": "Натуральное мыло холодного способа с полынью и глиной. 100 г." },
+        { "key": "giftset", "name": "Подарочный набор Dala", "categoryId": "gifts", "price": 18500, "stock": 12, "description": "Сыворотка, крем и бальзам в крафтовой коробке с открыткой. Готовый подарок." }
+      ]
+    },
+    {
+      "key": "uy-home",
+      "name": "Üy Home",
+      "description": "Текстиль и декор для дома с казахским орнаментом в современном прочтении.",
+      "accentColor": "#B5654A",
+      "country": "KZ",
+      "products": [
+        { "key": "pillow", "name": "Подушка с орнаментом «Кошкар мүйіз»", "categoryId": "home", "price": 9900, "stock": 20, "description": "Декоративная подушка 45×45 см, хлопок и лён, вышитый орнамент." },
+        { "key": "blanket", "name": "Плед из верблюжьей шерсти", "categoryId": "home", "price": 32000, "oldPrice": 38000, "stock": 8, "description": "Тёплый и лёгкий плед 140×200 см из шерсти казахстанских верблюдов." },
+        { "key": "candle", "name": "Свеча «Алматинское яблоко»", "categoryId": "home", "price": 4500, "stock": 35, "description": "Соевая свеча с ароматом апорта и корицы. Горит до 40 часов." },
+        { "key": "runner", "name": "Льняная дорожка на стол", "categoryId": "home", "price": 7800, "stock": 15, "description": "Дорожка 40×150 см из стираного льна с тонкой вышивкой по краю." },
+        { "key": "tray", "name": "Деревянный поднос для дастархана", "categoryId": "gifts", "price": 12500, "stock": 10, "description": "Поднос из карагача с ручной резьбой. Хорош для чая и как подарок." }
+      ]
+    },
+    {
+      "key": "anatolia-ceramics",
+      "name": "Anatolia Ceramics",
+      "description": "Керамика ручной работы из мастерских Кютахьи, Турция. Каждое изделие расписано вручную.",
+      "accentColor": "#2F6E9E",
+      "country": "TR",
+      "products": [
+        { "key": "bowl", "name": "Пиала с росписью «Изник»", "categoryId": "home", "price": 6900, "stock": 24, "description": "Керамическая пиала 300 мл с традиционным синим узором." },
+        { "key": "plate", "name": "Тарелка декоративная 27 см", "categoryId": "home", "price": 11900, "stock": 14, "description": "Расписная тарелка для сервировки или украшения стены." },
+        { "key": "teapot", "name": "Заварочный чайник «Тюльпан»", "categoryId": "home", "price": 15800, "stock": 9, "description": "Керамический чайник 800 мл с тюльпанным орнаментом." },
+        { "key": "mugset", "name": "Набор из двух кружек", "categoryId": "gifts", "price": 13500, "oldPrice": 16000, "stock": 12, "description": "Две кружки по 350 мл в подарочной упаковке." },
+        { "key": "vase", "name": "Ваза «Каппадокия»", "categoryId": "home", "price": 19900, "stock": 6, "description": "Высокая ваза 30 см, матовая глазурь терракотового цвета." }
+      ]
+    },
+    {
+      "key": "kokzhiek-style",
+      "name": "Kökzhiek Style",
+      "description": "Одежда и аксессуары из натуральных тканей. Капсульные коллекции алматинского дизайнера.",
+      "accentColor": "#1F4D3A",
+      "country": "KZ",
+      "products": [
+        { "key": "shirt", "name": "Льняная рубашка оверсайз", "categoryId": "style", "price": 21900, "stock": 18, "description": "Рубашка из 100% льна, свободный крой, цвет молочный." },
+        { "key": "scarf", "name": "Шёлковый платок с орнаментом", "categoryId": "style", "price": 14500, "stock": 22, "description": "Платок 90×90 см из натурального шёлка с авторским принтом." },
+        { "key": "bag", "name": "Кожаная сумка-шопер", "categoryId": "style", "price": 39000, "oldPrice": 45000, "stock": 7, "description": "Шопер из мягкой кожи растительного дубления, внутренний карман." },
+        { "key": "beanie", "name": "Шапка из мериноса", "categoryId": "style", "price": 8900, "stock": 30, "description": "Тёплая шапка крупной вязки из шерсти мериноса." },
+        { "key": "giftcard", "name": "Подарочный сертификат 20 000 ₸", "categoryId": "gifts", "price": 20000, "stock": 100, "description": "Сертификат на любые товары Kökzhiek Style. Действует 6 месяцев." }
+      ]
+    },
+    {
+      "key": "saule-jewelry",
+      "name": "Saule Jewelry",
+      "description": "Серебряные украшения ручной работы. Мотивы солнца и степных узоров.",
+      "accentColor": "#C9A24B",
+      "country": "KZ",
+      "products": [
+        { "key": "earrings", "name": "Серьги «Солнце степи»", "categoryId": "jewelry", "price": 24500, "stock": 15, "description": "Серебро 925 пробы с позолотой, длина 3 см." },
+        { "key": "ring", "name": "Кольцо с бирюзой", "categoryId": "jewelry", "price": 18900, "stock": 20, "description": "Серебряное кольцо с натуральной бирюзой, регулируемый размер." },
+        { "key": "bracelet", "name": "Браслет-манжета с орнаментом", "categoryId": "jewelry", "price": 29900, "stock": 10, "description": "Широкий серебряный браслет с гравировкой ручной работы." },
+        { "key": "pendant", "name": "Кулон «Тумар»", "categoryId": "jewelry", "price": 16500, "oldPrice": 19000, "stock": 18, "description": "Треугольный кулон-оберег из серебра на цепочке 45 см." },
+        { "key": "box", "name": "Шкатулка для украшений", "categoryId": "gifts", "price": 11900, "stock": 14, "description": "Шкатулка из дерева с бархатной обивкой. Подходит для подарка." }
+      ]
+    },
+    {
+      "key": "bala-toys",
+      "name": "Bala Toys",
+      "description": "Экологичные игрушки из дерева и хлопка для малышей от 0 до 7 лет.",
+      "accentColor": "#E39B3B",
+      "country": "KZ",
+      "products": [
+        { "key": "yurt", "name": "Деревянная юрта-конструктор", "categoryId": "kids", "price": 15900, "stock": 12, "description": "Разборная юрта из бука с фигурками семьи и животных. От 3 лет." },
+        { "key": "camel", "name": "Мягкая игрушка «Верблюжонок»", "categoryId": "kids", "price": 6900, "stock": 30, "description": "Игрушка из органического хлопка, высота 25 см. С рождения." },
+        { "key": "puzzle", "name": "Пазл «Животные Казахстана»", "categoryId": "kids", "price": 4500, "stock": 40, "description": "Деревянный пазл из 12 крупных деталей: снежный барс, сайгак, беркут." },
+        { "key": "blocks", "name": "Набор деревянных кубиков", "categoryId": "kids", "price": 8500, "oldPrice": 9900, "stock": 25, "description": "30 кубиков с буквами казахского алфавита, безопасные краски." },
+        { "key": "babybox", "name": "Подарок новорождённому", "categoryId": "gifts", "price": 22000, "stock": 8, "description": "Погремушка, прорезыватель и муслиновая пелёнка в коробке." }
+      ]
+    },
+    {
+      "key": "tau-sport",
+      "name": "Tau Sport",
+      "description": "Снаряжение для гор и активного отдыха. Проверено на маршрутах Заилийского Алатау.",
+      "accentColor": "#3E5C76",
+      "country": "KZ",
+      "products": [
+        { "key": "yogamat", "name": "Коврик для йоги из пробки", "categoryId": "sport", "price": 16900, "stock": 15, "description": "Нескользящий коврик 183×61 см, натуральная пробка и каучук." },
+        { "key": "bottle", "name": "Термобутылка 750 мл", "categoryId": "sport", "price": 9500, "stock": 35, "description": "Держит тепло 12 часов и холод 24 часа. Сталь без BPA." },
+        { "key": "backpack", "name": "Рюкзак для походов 30 л", "categoryId": "sport", "price": 34900, "oldPrice": 39900, "stock": 10, "description": "Лёгкий рюкзак с дождевым чехлом и вентилируемой спинкой." },
+        { "key": "poles", "name": "Треккинговые палки", "categoryId": "sport", "price": 18500, "stock": 12, "description": "Пара складных палок из алюминия, регулировка 110–135 см." },
+        { "key": "socks", "name": "Носки из мериноса, 3 пары", "categoryId": "sport", "price": 7900, "stock": 40, "description": "Тёплые носки для треккинга, не натирают и не пахнут." }
+      ]
+    },
+    {
+      "key": "dastarkhan",
+      "name": "Dastarkhan Sweets",
+      "description": "Восточные сладости, чай и мёд от фермерских хозяйств Казахстана.",
+      "accentColor": "#8C3B2E",
+      "country": "KZ",
+      "products": [
+        { "key": "honey", "name": "Горный мёд, 500 г", "categoryId": "food", "price": 5900, "stock": 50, "description": "Мёд с пасек Жетысу, собран летом в горах." },
+        { "key": "tea", "name": "Травяной чай «Жетысу»", "categoryId": "food", "price": 3500, "stock": 60, "description": "Чабрец, мята и шиповник. 100 г рассыпного чая." },
+        { "key": "baursak", "name": "Шоколадные баурсаки", "categoryId": "food", "price": 4200, "stock": 30, "description": "Хрустящие мини-баурсаки в бельгийском шоколаде. 300 г." },
+        { "key": "kurt", "name": "Курт ассорти", "categoryId": "food", "price": 2900, "oldPrice": 3500, "stock": 45, "description": "Классический, копчёный и с травами. 250 г." },
+        { "key": "giftbox", "name": "Подарочная коробка «Дастархан»", "categoryId": "gifts", "price": 16500, "stock": 15, "description": "Мёд, чай, сладости и курт в праздничной упаковке." }
+      ]
+    }
+  ]
+}

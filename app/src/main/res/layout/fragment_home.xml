@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Главная в стиле Shop: шапка закреплена, лента прокручивается под навбаром. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/altyn_warm_white"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/home_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout android:id="@+id/shortcut_profile" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/bg_profile_circle" android:clickable="true" android:focusable="true" android:contentDescription="@string/profile">
+                <ImageView android:id="@+id/home_profile_guest" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:padding="3dp" android:src="@drawable/ic_guest_avatar" />
+                <TextView android:id="@+id/home_profile_initial" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textColor="@color/altyn_on_forest" android:textSize="18sp" android:fontVariationSettings="'wght' 500" android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Поиск прямо на главной: результаты (бренды и товары) показываются в ленте, без перехода -->
+            <LinearLayout android:id="@+id/open_home_search" android:layout_width="0dp" android:layout_height="48dp" android:layout_marginStart="10dp" android:layout_weight="1" android:background="@drawable/bg_home_search" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="6dp">
+                <ImageView android:layout_width="19dp" android:layout_height="19dp" android:importantForAccessibility="no" android:src="@drawable/ic_line_search" app:tint="@color/altyn_field_hint" />
+                <EditText android:id="@+id/home_search_input" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="10dp" android:layout_weight="1" android:background="@null" android:hint="@string/search_hint" android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1" android:textColor="@color/altyn_graphite" android:textColorHint="@color/altyn_field_hint" android:textSize="15sp" />
+                <ImageView android:id="@+id/home_search_clear" android:layout_width="36dp" android:layout_height="36dp" android:contentDescription="@string/search_clear" android:padding="9dp" android:src="@drawable/ic_line_close" android:visibility="gone" app:tint="@color/altyn_field_hint" />
+            </LinearLayout>
+
+            <FrameLayout android:id="@+id/home_notifications" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="10dp" android:background="@drawable/bg_home_circle" android:clickable="true" android:focusable="true" android:contentDescription="@string/my_orders">
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_bell" app:tint="@color/altyn_graphite" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/home_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_home_tabs"
+            android:orientation="horizontal"
+            android:padding="4dp">
+            <TextView android:id="@+id/home_tab_for_you" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="@string/tab_for_you" android:textSize="14sp" />
+            <TextView android:id="@+id/home_tab_following" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="@string/tab_following" android:textSize="14sp" />
+            <TextView android:id="@+id/home_tab_saved" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:gravity="center" android:text="@string/tab_saved" android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- tag="nav_inset": сюда MainActivity добавит нижний отступ под навбар -->
+    <ScrollView
+        android:id="@+id/home_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        android:tag="nav_inset">
+
+        <LinearLayout
+            android:id="@+id/home_feed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="6dp"
+            android:paddingBottom="8dp" />
+    </ScrollView>
+</LinearLayout>

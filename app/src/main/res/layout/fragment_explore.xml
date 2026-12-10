@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/explore_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/altyn_warm_white"
+    android:clipToPadding="false"
+    android:paddingBottom="16dp"
+    android:scrollbars="none"
+    android:tag="nav_inset">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="27dp"
+        android:paddingBottom="22dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="22dp"
+            android:text="@string/explore_title"
+            android:textColor="@color/altyn_graphite"
+            android:textSize="34sp"
+            android:fontVariationSettings="'wght' 600"
+            android:letterSpacing="-0.03" />
+
+        <FrameLayout
+            android:id="@+id/explore_ideas_banner"
+            android:layout_width="match_parent"
+            android:layout_height="196dp"
+            android:layout_marginHorizontal="18dp"
+            android:layout_marginTop="19dp"
+            android:background="@drawable/bg_hero"
+            android:clipToOutline="true"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:src="@drawable/explore_ideas_background" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#52000000" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="bottom"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/explore_ideas"
+                    android:textColor="@android:color/white"
+                    android:textSize="23sp"
+                    android:fontVariationSettings="'wght' 600" />
+
+                <TextView
+                    android:id="@+id/explore_for_you_cta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="@string/explore_ideas_cta"
+                    android:textColor="@android:color/white"
+                    android:textSize="14sp"
+                    android:fontVariationSettings="'wght' 500" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="22dp"
+            android:layout_marginTop="27dp"
+            android:layout_marginBottom="13dp"
+            android:text="@string/nav_categories"
+            android:textColor="@color/altyn_graphite"
+            android:textSize="22sp"
+            android:fontVariationSettings="'wght' 600"
+            android:letterSpacing="-0.02" />
+
+        <GridLayout
+            android:id="@+id/explore_categories"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:columnCount="2"
+            android:useDefaultMargins="false"
+            android:paddingHorizontal="16dp" />
+
+        <!-- Подборки: «Высокий рейтинг · …», «Новинки · …», бренды категорий (ExploreFragment.renderSections) -->
+        <LinearLayout
+            android:id="@+id/explore_sections"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/altyn_warm_white">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingHorizontal="26dp" android:paddingTop="20dp" android:paddingBottom="24dp">
+    <TextView android:id="@+id/auth_back" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/bg_search" android:gravity="center" android:text="←" android:textColor="@color/altyn_graphite" android:textSize="25sp" />
+    <TextView android:id="@+id/auth_wordmark" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="29dp" android:letterSpacing="0.14" android:text="ALTYN" android:textColor="@color/altyn_forest_green" android:textSize="13sp" android:textStyle="bold" />
+    <TextView android:id="@+id/auth_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="@string/auth_welcome" android:textColor="@color/altyn_graphite" android:textSize="30sp" android:textStyle="bold" android:letterSpacing="-0.02" />
+    <TextView android:id="@+id/auth_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:layout_marginBottom="23dp" android:text="@string/auth_subtitle" android:textColor="@color/altyn_field_hint" android:textSize="15sp" />
+    <com.google.android.material.textfield.TextInputLayout android:id="@+id/auth_name_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:hint="@string/auth_name">
+      <com.google.android.material.textfield.TextInputEditText android:id="@+id/auth_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPersonName" android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:hint="@string/auth_email">
+      <com.google.android.material.textfield.TextInputEditText android:id="@+id/auth_email" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textEmailAddress" android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <com.google.android.material.textfield.TextInputLayout android:id="@+id/auth_password_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/auth_password" app:endIconMode="password_toggle">
+      <com.google.android.material.textfield.TextInputEditText android:id="@+id/auth_password" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <TextView android:id="@+id/auth_forgot" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_gravity="end" android:gravity="center" android:text="@string/auth_forgot" android:textColor="@color/altyn_forest_green" android:textSize="14sp" android:textStyle="bold" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/auth_submit" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="7dp" android:text="@string/auth_sign_in" />
+    <TextView android:id="@+id/auth_switch" android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center" android:text="@string/auth_no_account" android:textColor="@color/altyn_forest_green" android:textSize="14sp" />
+    <TextView android:id="@+id/auth_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/altyn_forest_green" android:textSize="14sp" />
+  </LinearLayout>
+</ScrollView>

@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="altyn_warm_white">#FAF7F2</color>
+    <color name="altyn_card_white">#FFFFFF</color>
+    <color name="altyn_card_border">#E7E2D8</color>
+    <color name="altyn_forest_green">#1F4D3A</color>
+    <color name="altyn_sage_green">#8FAA8B</color>
+    <color name="altyn_gold">#C9A24B</color>
+    <color name="altyn_graphite">#2B2E2C</color>
+    <color name="altyn_on_forest">#FFFFFF</color>
+    <color name="altyn_field_hint">#6B716D</color>
+    <color name="altyn_field_stroke">#B8B2A8</color>
+    <color name="altyn_warning">#A05252</color>
+    <color name="altyn_warning_surface">#F5E8E5</color>
+    <color name="altyn_low_stock">#B7791F</color>
+    <!-- Новая главная и навбар -->
+    <color name="altyn_tab_track">#EFEAE1</color>
+    <color name="altyn_nav_active">#EFEAE1</color>
+    <color name="altyn_price_pill">#B82B2E2C</color>
+    <color name="altyn_icon_scrim">#802B2E2C</color>
+    <color name="altyn_brand_cover">#5B3E36</color>
+    <color name="altyn_tint_sage">#E4EBE1</color>
+    <color name="altyn_tint_sand">#F1E8DA</color>
+    <color name="altyn_tint_blush">#F3E4E1</color>
+    <color name="altyn_tint_mist">#E6ECEB</color>
+    <color name="altyn_snow">#B3A9B8A6</color>
 </resources>

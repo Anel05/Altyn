@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Сохранённое» в стиле Shop: коллекции (как доски Pinterest) и сетка сохранённых товаров.
+     Заполняет SavedProductsFragment. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/altyn_warm_white"
+    android:clipToPadding="false"
+    android:scrollbars="none"
+    android:tag="nav_inset">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="52dp">
+            <FrameLayout android:id="@+id/saved_back" android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/bg_home_circle" android:clickable="true" android:focusable="true" android:contentDescription="@string/back">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_line_chevron_left" app:tint="@color/altyn_graphite" />
+            </FrameLayout>
+            <TextView android:id="@+id/saved_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:maxWidth="240dp" android:ellipsize="end" android:maxLines="1" android:text="@string/tab_saved" android:textColor="@color/altyn_graphite" android:textSize="20sp" android:fontVariationSettings="'wght' 600" />
+            <TextView android:id="@+id/saved_delete_collection" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical|end" android:padding="8dp" android:text="@string/delete" android:textColor="@color/altyn_warning" android:textSize="14sp" android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout android:id="@+id/saved_collections_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:paddingHorizontal="6dp" android:letterSpacing="-0.02" android:text="@string/collections" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:fontVariationSettings="'wght' 600" />
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:clipToPadding="false" android:scrollbars="none">
+                <LinearLayout android:id="@+id/saved_collections" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
+
+        <TextView android:id="@+id/saved_grid_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:paddingHorizontal="6dp" android:letterSpacing="-0.02" android:text="@string/all_saved" android:textColor="@color/altyn_graphite" android:textSize="22sp" android:fontVariationSettings="'wght' 600" />
+        <LinearLayout android:id="@+id/saved_grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

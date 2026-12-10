@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="image_resource_tag" type="id" />
+    <item name="nav_inset_applied" type="id" />
+    <item name="image_target_alpha" type="id" />
+</resources>
