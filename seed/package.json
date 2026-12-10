@@ -1,0 +1,14 @@
+{
+  "name": "altyn-seed",
+  "private": true,
+  "type": "module",
+  "description": "Заливка демо-магазинов и товаров Altyn в Firestore",
+  "scripts": {
+    "check": "node seed-demo.mjs --dry-run",
+    "seed": "node seed-demo.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "firebase": "^11.0.0"
+  }
+}

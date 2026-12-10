@@ -38,7 +38,10 @@ class StoreRepository(
 
         val newStore = store.copy(
             storeId = currentUserId,
-            ownerId = currentUserId
+            ownerId = currentUserId,
+            rating = 0.0,
+            reviewCount = 0,
+            isVerified = false
         )
 
         document.set(newStore)
@@ -99,15 +102,41 @@ class StoreRepository(
             "Store name cannot be empty"
         }
 
+        val accentColor = store.accentColor.trim()
+        require(accentColor.isEmpty() || HEX_COLOR.matches(accentColor)) {
+            "Accent color must be a HEX value like #1F4D3A"
+        }
+
+        val country = store.country.trim().uppercase()
+        require(country.isEmpty() || COUNTRY_CODE.matches(country)) {
+            "Country must be a two-letter ISO code like KZ"
+        }
+
+        // isVerified, rating и reviewCount отсюда не пишем: правила это запрещают.
         storesCollection.document(currentUserId)
             .update(
                 mapOf(
                     "name" to store.name,
                     "description" to store.description,
-                    "logoUrl" to store.logoUrl
+                    "logoUrl" to store.logoUrl,
+                    "coverUrl" to store.coverUrl.trim(),
+                    "accentColor" to accentColor,
+                    "country" to country
                 )
             )
             .awaitHandled("updating store")
+    }
+
+    /** Сторис магазина: список URL фото или видео (Cloudinary), до 20 штук. */
+    suspend fun updateStories(stories: List<String>) {
+        val currentUserId = getCurrentUserId()
+        val cleaned = stories.map(String::trim).filter(String::isNotEmpty).distinct()
+        require(cleaned.size <= 20) { "A store can have at most 20 stories" }
+        require(cleaned.all { it.startsWith("https://") }) { "Stories must be https URLs" }
+
+        storesCollection.document(currentUserId)
+            .update("stories", cleaned)
+            .awaitHandled("updating store stories")
     }
 
     suspend fun deleteStore(storeId: String) {
@@ -120,5 +149,10 @@ class StoreRepository(
         storesCollection.document(currentUserId)
             .delete()
             .awaitHandled("deleting store")
+    }
+
+    private companion object {
+        val HEX_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
+        val COUNTRY_CODE = Regex("^[A-Z]{2}$")
     }
 }

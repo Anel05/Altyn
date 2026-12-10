@@ -17,7 +17,7 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
-            android:text="← Назад"
+            android:text="@string/seller_back"
             android:textAllCaps="false"
             android:textColor="@color/altyn_forest_green" />
 
@@ -25,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:text="Откройте свой магазин"
+            android:text="@string/seller_create_title"
             android:textColor="@color/altyn_graphite"
             android:textSize="27sp"
             android:textStyle="bold" />
@@ -34,7 +34,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Расскажите покупателям о своём бренде и начните продавать на Altyn."
+            android:text="@string/seller_create_subtitle"
             android:textColor="@color/altyn_field_hint"
             android:textSize="15sp" />
 
@@ -43,7 +43,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
-            android:hint="Название магазина"
+            android:hint="@string/seller_store_name"
             app:boxBackgroundMode="outline"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
@@ -63,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:hint="Описание магазина"
+            android:hint="@string/seller_store_description"
             app:boxBackgroundMode="outline"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
@@ -87,7 +87,7 @@
             android:layout_height="56dp"
             android:layout_marginTop="28dp"
             android:backgroundTint="@color/altyn_forest_green"
-            android:text="Создать магазин"
+            android:text="@string/seller_create_button"
             android:textAllCaps="false"
             android:textColor="@color/altyn_on_forest"
             android:textSize="16sp"

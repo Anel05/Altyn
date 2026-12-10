@@ -2,71 +2,241 @@
 package kz.altyn.market.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.functions.FirebaseFunctions
 import kz.altyn.market.data.model.Order
 import kz.altyn.market.data.model.OrderItem
 
 class OrderRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("me-central2")
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
     private val orders = firestore.collection("orders")
     private val stores = firestore.collection("stores")
+    private val products = firestore.collection("products")
+    private val carts = firestore.collection("carts")
+
+    private class PreparedProduct(
+        val reference: DocumentReference,
+        val sellerId: String,
+        val stock: Int,
+        val orderCount: Int,
+        val quantity: Int,
+        val item: OrderItem
+    )
+
+    companion object {
+        val DELIVERY_METHODS = setOf("COURIER", "PICKUP")
+        val PAYMENT_METHODS = setOf("CARD", "CASH_ON_DELIVERY")
+        const val MAX_DELIVERY_FEE = 10_000.0
+    }
 
     private fun currentUserId(): String =
         auth.currentUser?.uid
             ?: throw IllegalStateException("User is not authenticated")
 
+    /**
+     * Оформление заказа (вариант B, тариф Spark, без Cloud Functions).
+     *
+     * Одна транзакция Firestore:
+     * 1) читает корзину carts/{uid} и актуальные товары и магазины;
+     * 2) проверяет активность и остатки, цены берёт из товаров, а не из корзины;
+     * 3) создаёт по заказу на каждого продавца, списывает stock, увеличивает orderCount;
+     * 4) очищает корзину.
+     * Правила Firestore разрешают покупателю только такие изменения товаров.
+     */
     suspend fun createOrders(
         buyerId: String,
-        address: String
+        address: String,
+        deliveryMethod: String? = null,
+        deliveryFee: Double = 0.0,
+        paymentMethod: String? = null
     ): List<Order> {
+        require(deliveryMethod == null || deliveryMethod in DELIVERY_METHODS) {
+            "Unknown delivery method: $deliveryMethod"
+        }
+        require(paymentMethod == null || paymentMethod in PAYMENT_METHODS) {
+            "Unknown payment method: $paymentMethod"
+        }
+        require(deliveryFee in 0.0..MAX_DELIVERY_FEE) { "Invalid delivery fee" }
+        require(deliveryMethod != "PICKUP" || deliveryFee == 0.0) { "Pickup must be free" }
         val uid = currentUserId()
         require(buyerId == uid) { "You can only create orders for yourself" }
-        require(address.isNotBlank()) { "Delivery address cannot be empty" }
+        val trimmedAddress = address.trim()
+        require(trimmedAddress.isNotEmpty()) { "Delivery address cannot be empty" }
+        require(trimmedAddress.length <= 500) { "Delivery address is too long" }
 
-        val result = functions.getHttpsCallable("createOrders").call(
-            mapOf("address" to address.trim())
-        ).awaitHandled("creating orders")
-        val payload = result.data as? Map<*, *>
-            ?: throw IllegalStateException("Order service returned an invalid response")
-        val rawOrders = payload["orders"] as? List<*>
-            ?: throw IllegalStateException("Order service did not return the created orders")
+        val cartRef = carts.document(uid)
 
-        return rawOrders.mapNotNull orderLoop@ { raw ->
-            val data = raw as? Map<*, *> ?: return@orderLoop null
-            val items = (data["items"] as? List<*>).orEmpty().mapNotNull itemLoop@ { rawItem ->
-                val item = rawItem as? Map<*, *> ?: return@itemLoop null
-                OrderItem(
-                    productId = item["productId"] as? String ?: "",
-                    name = item["name"] as? String ?: "",
-                    price = (item["price"] as? Number)?.toDouble() ?: 0.0,
-                    quantity = (item["quantity"] as? Number)?.toInt() ?: 0,
-                    imageUrl = item["imageUrl"] as? String ?: ""
+        return firestore.runTransaction { tx ->
+            // 1. Корзина
+            val cartSnapshot = tx.get(cartRef)
+            check(cartSnapshot.exists()) { "Shopping cart not found" }
+
+            val quantities = linkedMapOf<String, Int>()
+            (cartSnapshot.get("items") as? List<*>).orEmpty().forEach { raw ->
+                val item = raw as? Map<*, *> ?: return@forEach
+                val productId = item["productId"] as? String
+                val quantity = (item["quantity"] as? Number)?.toInt() ?: 0
+                require(!productId.isNullOrBlank() && quantity > 0) { "Invalid cart item" }
+                quantities[productId] = (quantities[productId] ?: 0) + quantity
+            }
+            check(quantities.isNotEmpty()) { "Shopping cart is empty" }
+            require(quantities.size <= 50) { "Too many different products in one order" }
+
+            // 2. Товары
+            val prepared = quantities.map { (productId, quantity) ->
+                val reference = products.document(productId)
+                val snapshot = tx.get(reference)
+                check(snapshot.exists()) { "Product $productId not found" }
+
+                val name = snapshot.getString("name").orEmpty()
+                val sellerId = snapshot.getString("sellerId").orEmpty()
+                val price = snapshot.getDouble("price")
+                    ?: throw IllegalStateException("Product $name has no price")
+                val stock = snapshot.getLong("stock")?.toInt() ?: 0
+                val orderCount = snapshot.getLong("orderCount")?.toInt() ?: 0
+
+                check(snapshot.getBoolean("isActive") == true) { "$name is unavailable" }
+                check(sellerId.isNotBlank() && snapshot.getString("storeId") == sellerId) {
+                    "Product $name has invalid data"
+                }
+                check(stock >= quantity) { "Not enough stock for $name" }
+
+                PreparedProduct(
+                    reference = reference,
+                    sellerId = sellerId,
+                    stock = stock,
+                    orderCount = orderCount,
+                    quantity = quantity,
+                    item = OrderItem(
+                        productId = productId,
+                        name = name,
+                        price = price,
+                        quantity = quantity,
+                        imageUrl = (snapshot.get("images") as? List<*>)
+                            ?.firstOrNull() as? String ?: ""
+                    )
                 )
             }
-            Order(
-                orderId = data["orderId"] as? String ?: "",
-                buyerId = data["buyerId"] as? String ?: uid,
-                sellerId = data["sellerId"] as? String ?: "",
-                items = items,
-                total = (data["total"] as? Number)?.toDouble() ?: 0.0,
-                address = data["address"] as? String ?: address.trim(),
-                status = data["status"] as? String ?: "PENDING",
-                createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+
+            // 3. Магазины
+            prepared.map { it.sellerId }.distinct().forEach { sellerId ->
+                val store = tx.get(stores.document(sellerId))
+                check(store.exists() && store.getString("ownerId") == sellerId) {
+                    "Store for seller $sellerId does not exist"
+                }
+            }
+
+            // 4. Записи: только после всех чтений
+            val now = System.currentTimeMillis()
+            // Доставка одна на всё оформление: её стоимость добавляем к первому заказу,
+            // остальные заказы (другие продавцы) идут с доставкой 0.
+            val created = prepared.groupBy { it.sellerId }.entries.mapIndexed { index, (sellerId, sellerItems) ->
+                val orderRef = orders.document()
+                val items = sellerItems.map { it.item }
+                val itemsTotal = items.sumOf { it.price * it.quantity }
+                val fee = if (index == 0) deliveryFee else 0.0
+                val order = Order(
+                    orderId = orderRef.id,
+                    buyerId = uid,
+                    sellerId = sellerId,
+                    items = items,
+                    total = itemsTotal + fee,
+                    address = trimmedAddress,
+                    status = "PENDING",
+                    createdAt = now,
+                    deliveryMethod = deliveryMethod.orEmpty(),
+                    deliveryFee = fee,
+                    paymentMethod = paymentMethod.orEmpty(),
+                    itemsTotal = itemsTotal
+                )
+                val data = mutableMapOf<String, Any>(
+                    "orderId" to order.orderId,
+                    "buyerId" to order.buyerId,
+                    "sellerId" to order.sellerId,
+                    "items" to items,
+                    "productIds" to items.map { it.productId },
+                    "total" to order.total,
+                    "address" to order.address,
+                    "status" to order.status,
+                    "createdAt" to order.createdAt,
+                    "deliveryFee" to order.deliveryFee,
+                    "itemsTotal" to order.itemsTotal
+                )
+                // Коды пишем, только если UI их передал (правила принимают только известные значения)
+                deliveryMethod?.let { data["deliveryMethod"] = it }
+                paymentMethod?.let { data["paymentMethod"] = it }
+                tx.set(orderRef, data)
+                order
+            }
+
+            prepared.forEach { product ->
+                tx.update(
+                    product.reference,
+                    mapOf(
+                        "stock" to product.stock - product.quantity,
+                        "orderCount" to product.orderCount + product.quantity
+                    )
+                )
+            }
+
+            tx.set(
+                cartRef,
+                mapOf(
+                    "buyerId" to uid,
+                    "items" to emptyList<Any>(),
+                    "updatedAt" to now
+                )
             )
-        }
+
+            created
+        }.awaitHandled("creating orders")
     }
 
+    /** Отмена заказа покупателем (только PENDING) с возвратом остатков. */
     suspend fun cancelOrder(orderId: String) {
         require(orderId.isNotBlank()) { "Order ID cannot be empty" }
-        currentUserId()
+        val uid = currentUserId()
+        val orderRef = orders.document(orderId)
 
-        functions.getHttpsCallable("cancelOrder").call(
-            mapOf("orderId" to orderId)
-        ).awaitHandled("cancelling order")
+        firestore.runTransaction { tx ->
+            val orderSnapshot = tx.get(orderRef)
+            check(orderSnapshot.exists() && orderSnapshot.getString("buyerId") == uid) {
+                "This order does not belong to you"
+            }
+            check(orderSnapshot.getString("status") == "PENDING") {
+                "Only pending orders can be cancelled"
+            }
+
+            val quantities = linkedMapOf<String, Int>()
+            (orderSnapshot.get("items") as? List<*>).orEmpty().forEach { raw ->
+                val item = raw as? Map<*, *> ?: return@forEach
+                val productId = item["productId"] as? String ?: return@forEach
+                val quantity = (item["quantity"] as? Number)?.toInt() ?: 0
+                if (productId.isNotBlank() && quantity > 0) {
+                    quantities[productId] = (quantities[productId] ?: 0) + quantity
+                }
+            }
+
+            val restocks = quantities.mapNotNull { (productId, quantity) ->
+                val reference = products.document(productId)
+                val snapshot = tx.get(reference)
+                if (!snapshot.exists()) return@mapNotNull null
+                val stock = snapshot.getLong("stock")?.toInt() ?: 0
+                val orderCount = snapshot.getLong("orderCount")?.toInt() ?: 0
+                // Правила: stock + orderCount не меняется
+                val returned = minOf(quantity, orderCount)
+                if (returned <= 0) null
+                else Triple(reference, stock + returned, orderCount - returned)
+            }
+
+            restocks.forEach { (reference, stock, orderCount) ->
+                tx.update(reference, mapOf("stock" to stock, "orderCount" to orderCount))
+            }
+            tx.update(orderRef, "status", "CANCELLED")
+            null
+        }.awaitHandled("cancelling order")
     }
 
     suspend fun getBuyerOrders(buyerId: String): List<Order> {

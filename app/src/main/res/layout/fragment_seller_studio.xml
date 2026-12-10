@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:text="Загрузка магазина..."
+            android:text="@string/seller_store_loading"
             android:textColor="@color/altyn_graphite"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -47,7 +47,7 @@
             android:layout_height="112dp"
             android:layout_marginTop="16dp"
             android:background="@color/altyn_card_border"
-            android:contentDescription="Логотип магазина"
+            android:contentDescription="@string/seller_store_logo"
             android:scaleType="centerCrop" />
 
         <com.google.android.material.button.MaterialButton
@@ -56,7 +56,7 @@
             android:layout_height="48dp"
             android:layout_marginTop="12dp"
             android:backgroundTint="@color/altyn_card_border"
-            android:text="Редактировать магазин"
+            android:text="@string/seller_edit_store"
             android:textAllCaps="false"
             android:textColor="@color/altyn_forest_green"
             app:cornerRadius="12dp" />
@@ -80,7 +80,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Управление магазином"
+                    android:text="@string/seller_manage_title"
                     android:textColor="@color/altyn_graphite"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -89,7 +89,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Добавляйте товары и управляйте своим ассортиментом."
+                    android:text="@string/seller_manage_text"
                     android:textColor="@color/altyn_field_hint"
                     android:textSize="14sp" />
 
@@ -99,7 +99,7 @@
                     android:layout_height="54dp"
                     android:layout_marginTop="20dp"
                     android:backgroundTint="@color/altyn_forest_green"
-                    android:text="Добавить товар"
+                    android:text="@string/seller_add_product"
                     android:textAllCaps="false"
                     android:textColor="@color/altyn_on_forest"
                     app:cornerRadius="12dp" />
@@ -111,7 +111,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
-            android:text="Мои товары"
+            android:text="@string/seller_my_products"
             android:textColor="@color/altyn_graphite"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -121,7 +121,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Загрузка товаров..."
+            android:text="@string/seller_products_loading"
             android:textColor="@color/altyn_field_hint"
             android:textSize="14sp" />
 
@@ -138,7 +138,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="24dp"
-            android:text="Вернуться к покупкам"
+            android:text="@string/seller_back_to_shopping"
             android:textAllCaps="false"
             android:textColor="@color/altyn_forest_green"
             android:textSize="15sp" />

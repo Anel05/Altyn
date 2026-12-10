@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import kz.altyn.market.R
 import kz.altyn.market.data.model.Product
 import kz.altyn.market.data.remote.CloudinaryUploader
-import kz.altyn.market.data.ShopData
 import android.widget.ArrayAdapter
 import androidx.fragment.app.activityViewModels
 import kz.altyn.market.viewmodel.ShopViewModel
@@ -40,7 +39,7 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                     R.id.product_image_preview
                 )?.setImageURI(uris.first())
                 view?.findViewById<MaterialButton>(R.id.select_product_image_button)?.text =
-                    "Выбрано фото: ${uris.size}"
+                    getString(R.string.seller_photos_selected, uris.size)
             }
         }
 
@@ -62,7 +61,8 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
         val categoryInput =
             view.findViewById<MaterialAutoCompleteTextView>(R.id.product_category_input)
 
-        val availableCategories = ShopData.categories.map { it.first }
+        // Показываем категории на языке интерфейса, а сохраняем код (beauty, home…)
+        val availableCategories = SellerCategories.labels(requireContext())
         categoryInput.setAdapter(ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, availableCategories))
         categoryInput.setOnClickListener { categoryInput.showDropDown() }
 
@@ -89,29 +89,32 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                 descriptionInput.text?.toString()?.trim().orEmpty()
             val priceText = priceInput.text?.toString()?.trim().orEmpty()
             val stockText = stockInput.text?.toString()?.trim().orEmpty()
-            val category = categoryInput.text?.toString()?.trim().orEmpty()
+            val category = SellerCategories.codeForLabel(
+                requireContext(),
+                categoryInput.text?.toString().orEmpty()
+            ).orEmpty()
 
             val price = priceText.toDoubleOrNull()
             val stock = stockText.toIntOrNull()
 
             when {
                 name.isBlank() -> {
-                    nameInput.error = "Введите название"
+                    nameInput.error = getString(R.string.seller_enter_name)
                     return@setOnClickListener
                 }
 
                 price == null || price <= 0 -> {
-                    priceInput.error = "Введите корректную цену"
+                    priceInput.error = getString(R.string.seller_enter_valid_price)
                     return@setOnClickListener
                 }
 
                 stock == null || stock < 0 -> {
-                    stockInput.error = "Введите корректное количество"
+                    stockInput.error = getString(R.string.seller_enter_valid_stock)
                     return@setOnClickListener
                 }
 
                 category.isBlank() -> {
-                    categoryInput.error = "Укажите категорию"
+                    categoryInput.error = getString(R.string.seller_choose_category)
                     return@setOnClickListener
                 }
             }
@@ -121,7 +124,7 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
             if (uid == null) {
                 Toast.makeText(
                     requireContext(),
-                    "Необходимо войти в аккаунт",
+                    getString(R.string.seller_sign_in_required),
                     Toast.LENGTH_SHORT
                 ).show()
                 return@setOnClickListener
@@ -155,7 +158,7 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
 
                     Toast.makeText(
                         requireContext(),
-                        e.message ?: "Ошибка загрузки изображения",
+                        e.message ?: getString(R.string.seller_image_upload_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -172,7 +175,7 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                         shopViewModel.loadProducts()
                         Toast.makeText(
                             requireContext(),
-                            "Товар успешно добавлен",
+                            getString(R.string.seller_product_added),
                             Toast.LENGTH_SHORT
                         ).show()
 

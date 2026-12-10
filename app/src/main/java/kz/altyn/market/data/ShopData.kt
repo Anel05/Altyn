@@ -17,6 +17,11 @@ data class ShopProduct(
     val imageUrls: List<String> = emptyList(),
     val storeId: String = "",
     val storeLogoUrl: String = "",
+    val storeCoverUrl: String = "",
+    val storeAccentColor: String = "",
+    val storeCountry: String = "",
+    val storeVerified: Boolean = false,
+    val storeStories: List<String> = emptyList(),
 
     // Расширенные данные товара
     val rating: Double = 0.0,

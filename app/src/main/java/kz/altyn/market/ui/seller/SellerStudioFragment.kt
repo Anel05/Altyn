@@ -125,7 +125,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 storeViewModel.uiState.collect { state ->
 
                     if (state.isLoading) {
-                        storeName.text = "Загрузка магазина..."
+                        storeName.text = getString(R.string.seller_store_loading)
                     }
 
                     state.store?.let { store ->
@@ -133,7 +133,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
                         storeDescription.text =
                             store.description.ifBlank {
-                                "Описание магазина пока не добавлено"
+                                getString(R.string.seller_store_no_description)
                             }
 
                         if (store.logoUrl.isNotBlank()) {
@@ -160,7 +160,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
                     when {
                         state.isLoading -> {
-                            productsStatus?.text = "Обновление товаров..."
+                            productsStatus?.text = getString(R.string.seller_products_updating)
                         }
 
                         !state.error.isNullOrBlank() -> {
@@ -169,13 +169,13 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                         }
 
                         state.products.isEmpty() -> {
-                            productsStatus?.text = "У вас пока нет товаров"
+                            productsStatus?.text = getString(R.string.seller_no_products)
                             productsContainer?.removeAllViews()
                         }
 
                         else -> {
                             productsStatus?.text =
-                                "Всего товаров: ${state.products.size}"
+                                getString(R.string.seller_products_total, state.products.size)
 
                             productsContainer?.removeAllViews()
 
@@ -196,7 +196,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 orderViewModel.uiState.collect { state ->
                     when {
                         state.isLoading && state.orders.isEmpty() -> {
-                            ordersStatus?.text = "Загрузка заказов..."
+                            ordersStatus?.text = getString(R.string.seller_orders_loading)
                         }
 
                         !state.error.isNullOrBlank() -> {
@@ -237,14 +237,14 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         section.addView(TextView(context).apply {
-            text = "Заказы магазина"
+            text = getString(R.string.seller_store_orders)
             textSize = 22f
             setTextColor(themeColor(R.color.altyn_graphite))
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
 
         ordersStatus = TextView(context).apply {
-            text = "Загрузка заказов..."
+            text = getString(R.string.seller_orders_loading)
             textSize = 14f
             setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(8), 0, dp(8))
@@ -276,12 +276,12 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         container.removeAllViews()
 
         val filters = listOf(
-            "ALL" to "Все",
-            "PENDING" to "Новые",
-            "PROCESSING" to "Собираются",
-            "SHIPPED" to "В пути",
-            "DELIVERED" to "Доставлены",
-            "CANCELLED" to "Отменены"
+            "ALL" to getString(R.string.seller_filter_all),
+            "PENDING" to getString(R.string.seller_filter_new),
+            "PROCESSING" to getString(R.string.seller_filter_processing),
+            "SHIPPED" to getString(R.string.seller_filter_shipped),
+            "DELIVERED" to getString(R.string.seller_filter_delivered),
+            "CANCELLED" to getString(R.string.seller_filter_cancelled)
         )
 
         filters.forEach { (status, title) ->
@@ -336,15 +336,15 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }.sortedByDescending { it.createdAt }
 
         ordersStatus?.text = when {
-            orders.isEmpty() -> "Пока нет заказов с товарами вашего магазина"
+            orders.isEmpty() -> getString(R.string.seller_no_orders)
             selectedOrderStatus != "ALL" ->
-                "${filteredOrders.size} из ${orders.size} заказов"
-            else -> "Всего заказов: ${orders.size}"
+                getString(R.string.seller_orders_filtered, filteredOrders.size, orders.size)
+            else -> getString(R.string.seller_orders_total, orders.size)
         }
 
         if (filteredOrders.isEmpty()) {
             container.addView(TextView(requireContext()).apply {
-                text = "Заказов в этой категории нет"
+                text = getString(R.string.seller_no_orders_in_filter)
                 textSize = 13f
                 setTextColor(themeColor(R.color.altyn_field_hint))
                 setPadding(0, dp(10), 0, dp(14))
@@ -380,16 +380,16 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val statusText = when (order.status) {
-            "PENDING" -> "Ожидает подтверждения"
-            "PROCESSING" -> "Собирается"
-            "SHIPPED" -> "Передан в доставку"
-            "DELIVERED" -> "Доставлен"
-            "CANCELLED" -> "Отменён покупателем"
+            "PENDING" -> getString(R.string.seller_status_pending)
+            "PROCESSING" -> getString(R.string.seller_status_processing)
+            "SHIPPED" -> getString(R.string.seller_status_handed)
+            "DELIVERED" -> getString(R.string.seller_status_delivered)
+            "CANCELLED" -> getString(R.string.seller_status_cancelled_by_buyer)
             else -> order.status
         }
 
         content.addView(TextView(context).apply {
-            text = "Заказ ${order.orderId.take(10)}"
+            text = getString(R.string.seller_order_title, order.orderId.take(10))
             textSize = 16f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(themeColor(R.color.altyn_graphite))
@@ -417,14 +417,23 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         })
 
         content.addView(TextView(context).apply {
-            text = "Адрес: ${order.address}"
+            text = getString(R.string.seller_address, order.address)
             textSize = 13f
             setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(8), 0, 0)
         })
 
+        deliveryPaymentLine(order)?.let { line ->
+            content.addView(TextView(context).apply {
+                text = line
+                textSize = 13f
+                setTextColor(themeColor(R.color.altyn_field_hint))
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
+
         content.addView(TextView(context).apply {
-            text = "Сумма заказа: ${formatMoney(order.total)} ₸"
+            text = getString(R.string.seller_order_sum, formatMoney(order.total))
             textSize = 16f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(themeColor(R.color.altyn_forest_green))
@@ -439,9 +448,9 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val buttonText = when (order.status) {
-            "PENDING" -> "Принять заказ"
-            "PROCESSING" -> "Передать в доставку"
-            "SHIPPED" -> "Отметить доставленным"
+            "PENDING" -> getString(R.string.seller_action_accept)
+            "PROCESSING" -> getString(R.string.seller_action_ship)
+            "SHIPPED" -> getString(R.string.seller_action_deliver)
             else -> null
         }
 
@@ -485,35 +494,55 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
     private fun showSellerOrderDetails(order: Order) {
         val context = requireContext()
         val statusLabel = when (order.status) {
-            "PENDING" -> "Ожидает подтверждения"
-            "PROCESSING" -> "Собирается"
-            "SHIPPED" -> "В пути"
-            "DELIVERED" -> "Доставлен"
-            "CANCELLED" -> "Отменён"
+            "PENDING" -> getString(R.string.seller_status_pending)
+            "PROCESSING" -> getString(R.string.seller_status_processing)
+            "SHIPPED" -> getString(R.string.seller_status_shipped)
+            "DELIVERED" -> getString(R.string.seller_status_delivered)
+            "CANCELLED" -> getString(R.string.seller_status_cancelled)
             else -> order.status
         }
 
         val details = buildString {
-            appendLine("Номер: ${order.orderId}")
-            appendLine("Статус: $statusLabel")
+            appendLine(getString(R.string.seller_detail_number, order.orderId))
+            appendLine(getString(R.string.seller_detail_status, statusLabel))
             appendLine()
-            appendLine("Товары:")
+            appendLine(getString(R.string.seller_detail_items))
             order.items.forEach { item ->
                 appendLine("• ${item.name}")
                 appendLine("  ${item.quantity} × ${formatMoney(item.price)} ₸")
             }
             appendLine()
-            appendLine("Адрес доставки:")
+            appendLine(getString(R.string.seller_detail_address))
             appendLine(order.address)
+            deliveryPaymentLine(order)?.let { appendLine(it) }
+            if (order.deliveryFee > 0) {
+                appendLine(getString(R.string.seller_detail_delivery_fee, formatMoney(order.deliveryFee)))
+            }
             appendLine()
-            append("Итого: ${formatMoney(order.total)} ₸")
+            append(getString(R.string.seller_detail_total, formatMoney(order.total)))
         }
 
         AlertDialog.Builder(context)
-            .setTitle("Детали заказа")
+            .setTitle(R.string.seller_order_details)
             .setMessage(details)
-            .setPositiveButton("Закрыть", null)
+            .setPositiveButton(R.string.close, null)
             .show()
+    }
+
+    /** «Доставка: Курьер · Оплата: Картой онлайн», если заказ создан с этими данными. */
+    private fun deliveryPaymentLine(order: Order): String? {
+        if (order.deliveryMethod.isBlank() && order.paymentMethod.isBlank()) return null
+        val delivery = when (order.deliveryMethod) {
+            "COURIER" -> getString(R.string.seller_delivery_courier)
+            "PICKUP" -> getString(R.string.seller_delivery_pickup)
+            else -> "—"
+        }
+        val payment = when (order.paymentMethod) {
+            "CARD" -> getString(R.string.seller_payment_card)
+            "CASH_ON_DELIVERY" -> getString(R.string.seller_payment_cash)
+            else -> "—"
+        }
+        return getString(R.string.seller_order_delivery_line, delivery, payment)
     }
 
     private fun dp(value: Int): Int =
@@ -555,7 +584,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(themeColor(R.color.altyn_card_border))
-            contentDescription = "Фотография ${product.name}"
+            contentDescription = getString(R.string.seller_photo_of, product.name)
         }
 
         ProductImageLoader.load(
@@ -572,21 +601,21 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val description = TextView(context).apply {
-            text = product.description.ifBlank { "Описание отсутствует" }
+            text = product.description.ifBlank { getString(R.string.seller_no_description) }
             textSize = 13f
             setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(6), 0, 0)
         }
 
         val category = TextView(context).apply {
-            text = "Категория: ${product.categoryId}"
+            text = getString(R.string.seller_category_value, SellerCategories.label(context, product.categoryId))
             textSize = 13f
             setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(8), 0, 0)
         }
 
         val price = TextView(context).apply {
-            text = "${product.price} ₸"
+            text = getString(R.string.seller_price_value, formatMoney(product.price))
             textSize = 17f
             setTextColor(themeColor(R.color.altyn_forest_green))
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -594,7 +623,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val stock = TextView(context).apply {
-            text = "На складе: ${product.stock} шт."
+            text = getString(R.string.seller_in_stock_qty, product.stock)
             textSize = 13f
             setTextColor(themeColor(R.color.altyn_field_hint))
             setPadding(0, dp(4), 0, 0)
@@ -602,9 +631,9 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
         val stockWarning = TextView(context).apply {
             text = when {
-                product.stock == 0 -> "Нет в наличии"
-                product.stock <= 5 -> "Заканчивается — осталось ${product.stock} шт."
-                else -> "В наличии"
+                product.stock == 0 -> getString(R.string.seller_out_of_stock)
+                product.stock <= 5 -> getString(R.string.seller_low_stock, product.stock)
+                else -> getString(R.string.seller_in_stock)
             }
             textSize = 12f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -617,7 +646,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val status = TextView(context).apply {
-            text = if (product.isActive) "Активен" else "Неактивен"
+            text = if (product.isActive) getString(R.string.seller_active) else getString(R.string.seller_inactive)
             textSize = 12f
             gravity = Gravity.END
             setTextColor(
@@ -633,7 +662,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val editButton = MaterialButton(context).apply {
-            text = "Изменить"
+            text = getString(R.string.seller_edit)
             isAllCaps = false
             setTextColor(themeColor(R.color.altyn_on_forest))
             backgroundTintList =
@@ -654,7 +683,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val activeButton = MaterialButton(context).apply {
-            text = if (product.isActive) "Снять" else "Активировать"
+            text = if (product.isActive) getString(R.string.seller_deactivate) else getString(R.string.seller_activate)
             isAllCaps = false
             setTextColor(themeColor(R.color.altyn_forest_green))
             backgroundTintList =
@@ -673,14 +702,14 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 AlertDialog.Builder(context)
                     .setTitle(
                         if (product.isActive) {
-                            "Деактивировать товар?"
+                            getString(R.string.seller_deactivate_q)
                         } else {
-                            "Активировать товар?"
+                            getString(R.string.seller_activate_q)
                         }
                     )
                     .setMessage(product.name)
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Подтвердить") { _, _ ->
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.confirm) { _, _ ->
                         productViewModel.setProductActive(
                             product.productId,
                             !product.isActive
@@ -691,7 +720,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val updateStockButton = MaterialButton(context).apply {
-            text = "Изменить остаток"
+            text = getString(R.string.seller_change_stock)
             isAllCaps = false
             setTextColor(themeColor(R.color.altyn_forest_green))
             backgroundTintList =
@@ -710,7 +739,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val deleteButton = MaterialButton(context).apply {
-            text = "Удалить товар"
+            text = getString(R.string.seller_delete_product)
             isAllCaps = false
             setTextColor(themeColor(R.color.altyn_warning))
             backgroundTintList =
@@ -726,13 +755,12 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
             setOnClickListener {
                 AlertDialog.Builder(context)
-                    .setTitle("Удалить товар?")
+                    .setTitle(R.string.seller_delete_product_q)
                     .setMessage(
-                        "Товар «${product.name}» будет удалён из магазина. " +
-                                "Это действие нельзя отменить."
+                        getString(R.string.seller_delete_product_text, product.name)
                     )
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Удалить") { _, _ ->
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.delete) { _, _ ->
                         productViewModel.deleteProduct(product.productId)
                     }
                     .show()
@@ -765,7 +793,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         fun dp(value: Int) = (value * density).toInt()
 
         val stockInput = EditText(context).apply {
-            hint = "Количество на складе"
+            hint = getString(R.string.seller_stock_qty)
             setText(product.stock.toString())
             android.text.InputType.TYPE_CLASS_NUMBER or
                     android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -773,11 +801,11 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val dialog = AlertDialog.Builder(context)
-            .setTitle("Изменить остаток")
+            .setTitle(R.string.seller_change_stock)
             .setMessage(product.name)
             .setView(stockInput)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save, null)
             .create()
 
         dialog.setOnShowListener {
@@ -786,7 +814,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                     val newStock = stockInput.text.toString().toIntOrNull()
 
                     if (newStock == null || newStock < 0) {
-                        stockInput.error = "Введите целое число не меньше 0"
+                        stockInput.error = getString(R.string.seller_stock_int)
                     } else {
                         productViewModel.updateStock(
                             product.productId,
@@ -826,48 +854,48 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val nameInput = createInput(
-            "Название",
+            getString(R.string.seller_name),
             product.name,
             android.text.InputType.TYPE_CLASS_TEXT
         )
 
         val descriptionInput = createInput(
-            "Описание",
+            getString(R.string.seller_description),
             product.description,
             android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
         )
 
         val priceInput = createInput(
-            "Цена",
-            product.price.toString(),
+            getString(R.string.seller_price),
+            if (product.price % 1.0 == 0.0) product.price.toLong().toString() else product.price.toString(),
             android.text.InputType.TYPE_CLASS_NUMBER or
                     android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
         )
 
         val stockInput = createInput(
-            "Количество на складе",
+            getString(R.string.seller_stock_qty),
             product.stock.toString(),
             android.text.InputType.TYPE_CLASS_NUMBER
         )
 
         val categoryInput = MaterialAutoCompleteTextView(context).apply {
-            hint = "Категория"
-            setText(product.categoryId, false)
+            hint = getString(R.string.seller_category)
+            setText(SellerCategories.label(context, product.categoryId), false)
             inputType = android.text.InputType.TYPE_NULL
-            setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, kz.altyn.market.data.ShopData.categories.map { it.first }))
+            setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, SellerCategories.labels(context)))
             setOnClickListener { showDropDown() }
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
 
         var selectedPhotoUris: List<Uri> = emptyList()
         val photosButton = MaterialButton(context).apply {
-            text = "Изменить фото (${product.images.size})"
+            text = getString(R.string.seller_change_photos, product.images.size)
             isAllCaps = false
             setOnClickListener {
                 onEditPhotosSelected = { uris ->
                     selectedPhotoUris = uris
-                    text = if (uris.isEmpty()) "Оставить текущие фото" else "Выбрано фото: ${uris.size}"
+                    text = if (uris.isEmpty()) getString(R.string.seller_keep_photos) else getString(R.string.seller_photos_selected, uris.size)
                 }
                 editProductPhotosPicker.launch("image/*")
             }
@@ -881,10 +909,10 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         form.addView(photosButton)
 
         val dialog = AlertDialog.Builder(context)
-            .setTitle("Редактировать товар")
+            .setTitle(R.string.seller_edit_product)
             .setView(form)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save, null)
             .create()
 
         dialog.setOnShowListener {
@@ -895,24 +923,25 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                         descriptionInput.text.toString().trim()
                     val price = priceInput.text.toString().toDoubleOrNull()
                     val stock = stockInput.text.toString().toIntOrNull()
-                    val category = categoryInput.text.toString().trim()
+                    // Сохраняем код категории (beauty, home…), а не подпись на языке интерфейса
+                    val category = SellerCategories.codeForLabel(context, categoryInput.text.toString()).orEmpty()
 
                     when {
                         name.isBlank() -> {
-                            nameInput.error = "Введите название"
+                            nameInput.error = getString(R.string.seller_enter_name)
                         }
 
                         price == null || price <= 0 -> {
-                            priceInput.error = "Введите корректную цену"
+                            priceInput.error = getString(R.string.seller_enter_valid_price)
                         }
 
                         stock == null || stock < 0 -> {
                             stockInput.error =
-                                "Количество не может быть отрицательным"
+                                getString(R.string.seller_stock_negative)
                         }
 
                         category.isBlank() -> {
-                            categoryInput.error = "Укажите категорию"
+                            categoryInput.error = getString(R.string.seller_choose_category)
                         }
 
                         else -> viewLifecycleOwner.lifecycleScope.launch {
@@ -930,7 +959,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                                 onEditPhotosSelected = null
                                 dialog.dismiss()
                             } catch (error: Exception) {
-                                showMessage(error.localizedMessage ?: "Не удалось загрузить фото")
+                                showMessage(error.localizedMessage ?: getString(R.string.seller_photo_upload_failed))
                             }
                         }
                     }

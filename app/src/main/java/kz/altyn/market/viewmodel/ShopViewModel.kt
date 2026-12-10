@@ -8,6 +8,7 @@ import kz.altyn.market.data.repository.ProductRepository
 import kz.altyn.market.data.repository.StoreRepository
 import kz.altyn.market.data.repository.CartRepository
 import kz.altyn.market.data.repository.OrderRepository
+import kz.altyn.market.data.repository.FollowRepository
 import kz.altyn.market.data.model.CartItem
 import kz.altyn.market.data.model.Order
 import com.google.firebase.auth.FirebaseAuth
@@ -23,6 +24,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     private val storeRepository = StoreRepository()
     private val cartRepository = CartRepository()
     private val orderRepository = OrderRepository()
+    private val followRepository = FollowRepository()
     private val auth = FirebaseAuth.getInstance()
 
     private val _buyerOrders = MutableStateFlow<List<Order>>(emptyList())
@@ -33,6 +35,10 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _ordersError = MutableStateFlow<String?>(null)
     val ordersError: StateFlow<String?> = _ordersError
+
+    // Подписки на магазины (users/{uid}/following). Пусто, если пользователь не вошёл.
+    private val _followedStoreIds = MutableStateFlow<Set<String>>(emptySet())
+    val followedStoreIds: StateFlow<Set<String>> = _followedStoreIds
 
     private val preferences = application.getSharedPreferences(
         "altyn_shopping",
@@ -74,6 +80,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
         restoreCart()
         loadProducts()
+        loadFollowedStores()
     }
 
     // Загрузка активных товаров из Firestore
@@ -107,6 +114,11 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                         imageUrls = product.images,
                         storeId = product.storeId,
                         storeLogoUrl = store.logoUrl,
+                        storeCoverUrl = store.coverUrl,
+                        storeAccentColor = store.accentColor,
+                        storeCountry = store.country,
+                        storeVerified = store.isVerified,
+                        storeStories = store.stories,
                         rating = product.rating,
                         reviewCount = product.reviewCount,
                         orderCount = product.orderCount,
@@ -192,8 +204,20 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         cart.clear(); cartQuantities.clear(); saveCart()
         return id
     }
-    // Оформление заказа через Firestore (Firebase Spark, без Cloud Functions).
-    suspend fun checkoutWithFirestore(address: String): List<Order> {
+    // Оформление заказа: корзина синхронизируется в carts/{uid}, затем
+    // OrderRepository.createOrders создаёт заказы транзакцией Firestore (тариф Spark, без Cloud Functions).
+    /**
+     * @param deliveryMethod "COURIER" или "PICKUP" (null — не указано, как раньше)
+     * @param deliveryFee стоимость доставки в тенге (для PICKUP — 0)
+     * @param paymentMethod "CARD" или "CASH_ON_DELIVERY" (null — не указано)
+     * Итог заказа на сервере = товары + доставка.
+     */
+    suspend fun checkoutWithFirestore(
+        address: String,
+        deliveryMethod: String? = null,
+        deliveryFee: Long = 0L,
+        paymentMethod: String? = null
+    ): List<Order> {
         require(address.isNotBlank()) { "Укажите адрес доставки" }
         val userId = auth.currentUser?.uid
             ?: throw IllegalStateException("Войдите в аккаунт")
@@ -222,7 +246,13 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         cartRepository.clearCart(userId)
         items.forEach { cartRepository.addItem(userId, it) }
 
-        val created = orderRepository.createOrders(userId, address.trim())
+        val created = orderRepository.createOrders(
+            userId,
+            address.trim(),
+            deliveryMethod = deliveryMethod,
+            deliveryFee = deliveryFee.toDouble(),
+            paymentMethod = paymentMethod
+        )
         cart.clear()
         cartQuantities.clear()
         saveCart()
@@ -246,6 +276,52 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         } finally {
             _ordersLoading.value = false
         }
+    }
+
+    /** Загружает подписки текущего пользователя. Вызывать также после входа в аккаунт. */
+    fun loadFollowedStores() {
+        if (auth.currentUser == null) {
+            _followedStoreIds.value = emptySet()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                _followedStoreIds.value = followRepository.getFollowedStoreIds()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Подписки не критичны для работы каталога
+            }
+        }
+    }
+
+    fun isFollowing(storeId: String): Boolean = storeId in _followedStoreIds.value
+
+    /**
+     * Подписаться или отписаться от магазина.
+     * Возвращает true, если теперь подписан. Ошибки (например, «не вошёл») пробрасываются в UI.
+     */
+    suspend fun toggleFollow(storeId: String): Boolean {
+        val following = storeId in _followedStoreIds.value
+        if (following) {
+            followRepository.unfollow(storeId)
+            _followedStoreIds.value = _followedStoreIds.value - storeId
+        } else {
+            followRepository.follow(storeId)
+            _followedStoreIds.value = _followedStoreIds.value + storeId
+        }
+        return !following
+    }
+
+    /**
+     * Отмена заказа покупателем. Работает только для статуса PENDING,
+     * остатки товаров возвращаются на склад. После отмены обновляет
+     * «Мои заказы» и каталог. Ошибки пробрасываются в UI.
+     */
+    suspend fun cancelOrder(orderId: String) {
+        orderRepository.cancelOrder(orderId)
+        loadBuyerOrders()
+        loadProducts()
     }
 
     fun savedOrders(): List<List<String>> = preferences.getString("orders", "").orEmpty()

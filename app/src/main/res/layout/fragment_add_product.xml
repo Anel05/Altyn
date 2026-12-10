@@ -19,14 +19,14 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="← Назад"
+            android:text="@string/seller_back"
             android:textColor="@color/altyn_forest_green" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Новый товар"
+            android:text="@string/seller_new_product"
             android:textColor="@color/altyn_graphite"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
             android:layout_height="190dp"
             android:layout_marginTop="20dp"
             android:background="@color/altyn_card_border"
-            android:contentDescription="Фото товара"
+            android:contentDescription="@string/seller_product_photo"
             android:scaleType="centerCrop"
             android:src="@drawable/ic_launcher_background" />
 
@@ -48,7 +48,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="10dp"
             android:backgroundTint="@color/altyn_card_border"
-            android:text="Выбрать фотографию"
+            android:text="@string/seller_choose_photo"
             android:textAllCaps="false"
             android:textColor="@color/altyn_forest_green" />
 
@@ -57,7 +57,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:hint="Название товара">
+            android:hint="@string/seller_product_name">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/product_name_input"
@@ -71,7 +71,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:hint="Описание">
+            android:hint="@string/seller_description">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/product_description_input"
@@ -86,7 +86,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:hint="Цена (₸)">
+            android:hint="@string/seller_price_kzt">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/product_price_input"
@@ -99,7 +99,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:hint="Количество на складе">
+            android:hint="@string/seller_stock_qty">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/product_stock_input"
@@ -112,7 +112,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:hint="Категория"
+            android:hint="@string/seller_category"
             app:endIconMode="dropdown_menu">
 
             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -128,7 +128,7 @@
             android:layout_height="56dp"
             android:layout_marginTop="28dp"
             android:backgroundTint="@color/altyn_forest_green"
-            android:text="Сохранить товар"
+            android:text="@string/seller_save_product"
             android:textAllCaps="false"
             app:cornerRadius="12dp" />
 

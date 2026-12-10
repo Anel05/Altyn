@@ -54,12 +54,12 @@ class CreateStoreFragment : Fragment(R.layout.fragment_create_store) {
             nameLayout.error = null
 
             if (name.isBlank()) {
-                nameLayout.error = "Введите название магазина"
+                nameLayout.error = getString(R.string.seller_enter_store_name)
                 return@setOnClickListener
             }
 
             if (name.length > 60) {
-                nameLayout.error = "Максимум 60 символов"
+                nameLayout.error = getString(R.string.seller_max_60)
                 return@setOnClickListener
             }
 
@@ -79,9 +79,9 @@ class CreateStoreFragment : Fragment(R.layout.fragment_create_store) {
 
                     createButton.isEnabled = !state.isLoading
                     createButton.text = if (state.isLoading) {
-                        "Создаём магазин..."
+                        getString(R.string.seller_creating)
                     } else {
-                        "Создать магазин"
+                        getString(R.string.seller_create_button)
                     }
 
                     if (!state.error.isNullOrBlank()) {
@@ -95,7 +95,7 @@ class CreateStoreFragment : Fragment(R.layout.fragment_create_store) {
                     if (state.isSuccess && state.store != null) {
                         Toast.makeText(
                             requireContext(),
-                            "Магазин успешно создан!",
+                            getString(R.string.seller_store_created),
                             Toast.LENGTH_SHORT
                         ).show()
 

@@ -19,6 +19,66 @@ service cloud.firestore {
           == request.auth.uid;
     }
 
+    // Необязательные поля витрины магазина
+    function storeExtrasValid(data) {
+      return (!("coverUrl" in data) || (data.coverUrl is string && data.coverUrl.size() <= 500))
+        && (!("accentColor" in data) || (data.accentColor is string
+              && (data.accentColor == "" || data.accentColor.matches("^#[0-9A-Fa-f]{6}$"))))
+        && (!("country" in data) || (data.country is string
+              && (data.country == "" || data.country.matches("^[A-Z]{2}$"))))
+        && (!("stories" in data) || (data.stories is list && data.stories.size() <= 20));
+    }
+
+    // ---------- Вариант B (тариф Spark, без Cloud Functions) ----------
+    // Заказы, отмена и отзывы делаются транзакциями на клиенте.
+    // Покупателю разрешены только узкие изменения чужих документов,
+    // и каждое привязано к конкретному действию.
+
+    function reviewPath(reviewId) {
+      return /databases/$(database)/documents/reviews/$(reviewId);
+    }
+
+    // Заказ или отмена: stock и orderCount меняются на одну и ту же величину
+    // в противоположные стороны, поэтому stock + orderCount не меняется
+    // и «вернуть» на склад можно не больше, чем было заказано.
+    function isBuyerStockChange() {
+      let delta = resource.data.stock - request.resource.data.stock;
+      return isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["stock", "orderCount"])
+        && request.resource.data.stock is int
+        && request.resource.data.orderCount is int
+        && request.resource.data.stock >= 0
+        && request.resource.data.orderCount >= 0
+        && request.resource.data.orderCount - resource.data.get("orderCount", 0) == delta
+        && delta != 0
+        && delta <= 100
+        && delta >= -100
+        && (delta < 0 || resource.data.get("isActive", false) == true);
+    }
+
+    // Новый отзыв увеличивает reviewCount ровно на 1 и пересчитывает средний рейтинг.
+    // Отзыв lastReviewId должен появиться в этой же транзакции.
+    function isReviewBump() {
+      let after = request.resource.data;
+      let review = getAfter(reviewPath(after.lastReviewId)).data;
+      return isSignedIn()
+        && after.diff(resource.data).affectedKeys()
+          .hasOnly(["rating", "reviewCount", "lastReviewId"])
+        && after.lastReviewId is string
+        && !exists(reviewPath(after.lastReviewId))
+        && existsAfter(reviewPath(after.lastReviewId))
+        && review.buyerId == request.auth.uid
+        && after.reviewCount is int
+        && after.reviewCount == resource.data.get("reviewCount", 0) + 1
+        && after.rating is number
+        && math.abs(
+          after.rating * after.reviewCount
+            - resource.data.get("rating", 0) * resource.data.get("reviewCount", 0)
+            - review.rating
+        ) < 0.001;
+    }
+
     // Пользователи
     match /users/{userId} {
 
@@ -48,6 +108,17 @@ service cloud.firestore {
           .hasOnly(["name", "photoUrl"]);
 
       allow delete: if false;
+
+      // Подписки на магазины: users/{uid}/following/{storeId}
+      match /following/{storeId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.storeId == storeId
+          && request.resource.data.createdAt is int
+          && request.resource.data.keys().hasOnly(["storeId", "createdAt"])
+          && exists(/databases/$(database)/documents/stores/$(storeId));
+        allow update: if false;
+      }
     }
 
     // Магазины
@@ -63,6 +134,12 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.rating == 0
         && request.resource.data.reviewCount == 0
+        && storeExtrasValid(request.resource.data)
+        // Галочку «проверенный бренд» ставят только вручную в консоли
+        && (
+          !("isVerified" in request.resource.data)
+          || request.resource.data.isVerified == false
+        )
         && request.resource.data.keys().hasOnly([
           "storeId",
           "ownerId",
@@ -70,15 +147,38 @@ service cloud.firestore {
           "description",
           "logoUrl",
           "rating",
-          "reviewCount"
+          "reviewCount",
+          "coverUrl",
+          "accentColor",
+          "country",
+          "stories",
+          "isVerified"
         ]);
 
       allow update: if isOwner(storeId)
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.storeId == resource.data.storeId
         && request.resource.data.ownerId == resource.data.ownerId
+        && storeExtrasValid(request.resource.data)
+        // isVerified, rating и reviewCount продавец не меняет
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["name", "description", "logoUrl"]);
+          .hasOnly([
+            "name",
+            "description",
+            "logoUrl",
+            "coverUrl",
+            "accentColor",
+            "country",
+            "stories"
+          ]);
+
+      // Покупатель обновляет рейтинг магазина вместе с отзывом на его товар
+      allow update: if isReviewBump()
+        && get(
+          /databases/$(database)/documents/products/$(
+            getAfter(reviewPath(request.resource.data.lastReviewId)).data.productId
+          )
+        ).data.storeId == storeId;
 
       allow delete: if false;
     }
@@ -148,6 +248,14 @@ service cloud.firestore {
             "isActive"
           ]);
 
+      // Покупатель: списание остатка при заказе и возврат при отмене
+      allow update: if isBuyerStockChange();
+
+      // Покупатель: обновление рейтинга вместе с отзывом на этот товар
+      allow update: if isReviewBump()
+        && getAfter(reviewPath(request.resource.data.lastReviewId)).data.productId
+          == productId;
+
       allow delete: if isSignedIn()
         && resource.data.sellerId == request.auth.uid;
     }
@@ -178,7 +286,8 @@ service cloud.firestore {
           || resource.data.sellerId == request.auth.uid
         );
 
-      // Создание заказов — только Cloud Function
+      // Заказ создаёт покупатель транзакцией в OrderRepository.createOrders
+      // (вместе со списанием остатков и очисткой корзины).
       allow create: if isSignedIn()
         && request.resource.data.orderId == orderId
         && request.resource.data.buyerId == request.auth.uid
@@ -193,6 +302,8 @@ service cloud.firestore {
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
         && request.resource.data.items.size() <= 50
+        && request.resource.data.productIds is list
+        && request.resource.data.productIds.size() == request.resource.data.items.size()
         && request.resource.data.total is number
         && request.resource.data.total >= 0
         && request.resource.data.address is string
@@ -205,11 +316,31 @@ service cloud.firestore {
           "buyerId",
           "sellerId",
           "items",
+          "productIds",
           "total",
           "address",
           "status",
-          "createdAt"
-        ]);
+          "createdAt",
+          "deliveryMethod",
+          "deliveryFee",
+          "paymentMethod",
+          "itemsTotal"
+        ])
+        // Доставка и оплата: необязательные поля, только коды из списка
+        && (!("deliveryMethod" in request.resource.data)
+          || request.resource.data.deliveryMethod in ["COURIER", "PICKUP"])
+        && (!("paymentMethod" in request.resource.data)
+          || request.resource.data.paymentMethod in ["CARD", "CASH_ON_DELIVERY"])
+        && (!("deliveryFee" in request.resource.data)
+          || (request.resource.data.deliveryFee is number
+            && request.resource.data.deliveryFee >= 0
+            && request.resource.data.deliveryFee <= 10000))
+        // Итог = товары + доставка
+        && (!("itemsTotal" in request.resource.data)
+          || (request.resource.data.itemsTotal is number
+            && request.resource.data.itemsTotal >= 0
+            && request.resource.data.total
+              == request.resource.data.itemsTotal + request.resource.data.get("deliveryFee", 0)));
 
       // Продавец может менять только статус собственного заказа
       allow update: if isSignedIn()
@@ -227,13 +358,57 @@ service cloud.firestore {
           "CANCELLED"
         ];
 
+      // Покупатель может отменить свой заказ, пока он в статусе PENDING
+      allow update: if isSignedIn()
+        && resource.data.buyerId == request.auth.uid
+        && resource.data.status == "PENDING"
+        && request.resource.data.status == "CANCELLED"
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status"]);
+
       allow delete: if false;
     }
 
-    // Отзыв создаётся серверной функцией после проверки доставленного заказа.
+    // Отзыв: только на доставленный заказ, один на пару «заказ + товар».
     match /reviews/{reviewId} {
-      allow read: if isSignedIn() && resource.data.buyerId == request.auth.uid;
-      allow create, update, delete: if false;
+      // Отзывы публичные: их видят все на странице товара.
+      // В отзыве только UID автора, оценка и текст, без личных данных.
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.reviewId == reviewId
+        && reviewId == request.resource.data.orderId + "_" + request.resource.data.productId
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is int
+        && request.resource.data.keys().hasOnly([
+          "reviewId",
+          "orderId",
+          "productId",
+          "buyerId",
+          "rating",
+          "text",
+          "createdAt"
+        ])
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId))
+          .data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId))
+          .data.status == "DELIVERED"
+        && (
+          !("productIds" in get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data)
+          || request.resource.data.productId in
+            get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.productIds
+        )
+        // рейтинг товара обновляется в той же транзакции
+        && getAfter(/databases/$(database)/documents/products/$(request.resource.data.productId))
+          .data.lastReviewId == reviewId;
+
+      allow update, delete: if false;
     }
   }
 }
