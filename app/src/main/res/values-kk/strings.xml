@@ -211,6 +211,10 @@
     <string name="geo_failed">Геолокацияны анықтау мүмкін болмады. GPS-ті тексеріп, қайта көріңіз.</string>
     <string name="geo_no_permission">Геолокацияға рұқсат жоқ.</string>
     <string name="geo_address_failed">Мекенжайды алу мүмкін болмады. Оны қолмен енгізіңіз.</string>
+    <string name="geo_detecting">⌖  Мекенжай анықталуда…</string>
+    <string name="geo_off_title">Геолокация өшірулі</string>
+    <string name="geo_off_text">Мекенжайды автоматты түрде анықтау үшін телефон баптауларында геолокацияны қосыңыз.</string>
+    <string name="geo_open_settings">Баптауларды ашу</string>
     <string name="geo_manual">Рұқсатсыз мекенжайды қолмен енгізуге болады.</string>
     <string name="orders_multi">%1$s: %2$s</string>
     <string name="order_placed">Тапсырыс рәсімделді!</string>

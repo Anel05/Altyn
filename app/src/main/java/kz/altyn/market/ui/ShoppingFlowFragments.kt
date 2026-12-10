@@ -183,12 +183,8 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
             text = getString(R.string.detect_location)
             font(15f, 500, R.color.altyn_forest_green)
             setPadding(flowDp(4), flowDp(14), 0, flowDp(2))
-            setOnClickListener {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                ) requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
-                else fillCurrentAddress()
-            }
+            detectButton = this
+            setOnClickListener { fillCurrentAddress() }
         })
         body.addView(addressCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = flowDp(4) })
 
@@ -316,91 +312,145 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
     }
 
 
+    // ---------- Адрес по геолокации ----------
+    // Раньше брали только «последнюю известную» точку — её часто нет, и кнопка молча не срабатывала.
+    // Теперь: проверяем, включена ли геолокация, запрашиваем свежую точку (с тайм-аутом),
+    // а адрес по координатам ищем в фоне, чтобы не подвешивать экран.
+
+    private var detectButton: TextView? = null
+    private var locating = false
+    private var locationListener: android.location.LocationListener? = null
+    private var locationCancel: android.os.CancellationSignal? = null
+    private val locationHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val locationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.any { it }) fillCurrentAddress()
+        else context?.let { Toast.makeText(it, getString(R.string.geo_manual), Toast.LENGTH_LONG).show() }
+    }
+
+    private fun hasLocationPermission(context: android.content.Context) =
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    @android.annotation.SuppressLint("MissingPermission")
     private fun fillCurrentAddress() {
-        val context = requireContext()
+        val context = context ?: return
+        if (!hasLocationPermission(context)) {
+            locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            return
+        }
+        val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        if (!androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+            androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle(R.string.geo_off_title)
+                .setMessage(R.string.geo_off_text)
+                .setPositiveButton(R.string.geo_open_settings) { _, _ ->
+                    runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return
+        }
+        if (locating) return
 
-        val fineGranted =
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.ACCESS_FINE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-        val coarseGranted =
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-        if (!fineGranted && !coarseGranted) {
-            requestPermissions(
-                arrayOf(
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
-                LOCATION_REQUEST
-            )
+        // Свежая «последняя» точка (до 10 минут) — сразу, без ожидания
+        val providers = manager.getProviders(true)
+        val last = providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        if (last != null && System.currentTimeMillis() - last.time < 10 * 60_000L) {
+            resolveAddress(last)
             return
         }
 
-        try {
-            val manager = context.getSystemService(
-                android.content.Context.LOCATION_SERVICE
-            ) as android.location.LocationManager
-
-            val location = manager.getProviders(true)
-                .asSequence()
-                .mapNotNull { provider ->
-                    try {
-                        manager.getLastKnownLocation(provider)
-                    } catch (_: SecurityException) {
-                        null
-                    }
-                }
-                .maxByOrNull { it.time }
-
-            if (location == null) {
-                Toast.makeText(
-                    context,
-                    getString(R.string.geo_failed),
-                    Toast.LENGTH_LONG
-                ).show()
-                return
+        val provider = when {
+            android.location.LocationManager.NETWORK_PROVIDER in providers -> android.location.LocationManager.NETWORK_PROVIDER
+            android.location.LocationManager.GPS_PROVIDER in providers -> android.location.LocationManager.GPS_PROVIDER
+            else -> providers.firstOrNull()
+        }
+        if (provider == null) {
+            if (last != null) resolveAddress(last) else Toast.makeText(context, getString(R.string.geo_failed), Toast.LENGTH_LONG).show()
+            return
+        }
+        setLocating(true)
+        val done = { location: android.location.Location? ->
+            if (locating) {
+                stopLocationUpdates(manager)
+                setLocating(false)
+                val best = location ?: last
+                if (best != null) resolveAddress(best)
+                else this.context?.let { Toast.makeText(it, getString(R.string.geo_failed), Toast.LENGTH_LONG).show() }
             }
-
-            val addresses = android.location.Geocoder(
-                context,
-                Locale("ru")
-            ).getFromLocation(
-                location.latitude,
-                location.longitude,
-                1
-            )
-
-            val result = addresses?.firstOrNull()?.getAddressLine(0)
-                ?: "Алматы, ${location.latitude}, ${location.longitude}"
-
-            deliveryAddress?.setText(result)
-
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val signal = android.os.CancellationSignal().also { locationCancel = it }
+                manager.getCurrentLocation(provider, signal, androidx.core.content.ContextCompat.getMainExecutor(context)) { done(it) }
+            } else {
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: android.location.Location) { done(location) }
+                    @Deprecated("API < 29") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+                    override fun onProviderEnabled(p: String) {}
+                    override fun onProviderDisabled(p: String) {}
+                }
+                locationListener = listener
+                manager.requestLocationUpdates(provider, 0L, 0f, listener, android.os.Looper.getMainLooper())
+            }
+            // Не ждём бесконечно: через 15 секунд берём то, что есть
+            locationHandler.postDelayed({ done(null) }, 15_000L)
         } catch (_: SecurityException) {
-            Toast.makeText(
-                context,
-                getString(R.string.geo_no_permission),
-                Toast.LENGTH_LONG
-            ).show()
-
-        } catch (_: Exception) {
-            Toast.makeText(
-                context,
-                getString(R.string.geo_address_failed),
-                Toast.LENGTH_LONG
-            ).show()
+            setLocating(false)
+            Toast.makeText(context, getString(R.string.geo_no_permission), Toast.LENGTH_LONG).show()
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==LOCATION_REQUEST && grantResults.any { it==android.content.pm.PackageManager.PERMISSION_GRANTED }) fillCurrentAddress()
-        else if(requestCode==LOCATION_REQUEST) Toast.makeText(context,getString(R.string.geo_manual),Toast.LENGTH_LONG).show()
+    private fun stopLocationUpdates(manager: android.location.LocationManager? = null) {
+        locationHandler.removeCallbacksAndMessages(null)
+        locationCancel?.cancel(); locationCancel = null
+        val m = manager ?: context?.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+        locationListener?.let { runCatching { m?.removeUpdates(it) } }
+        locationListener = null
+    }
+
+    private fun setLocating(value: Boolean) {
+        locating = value
+        detectButton?.apply {
+            text = getString(if (value) R.string.geo_detecting else R.string.detect_location)
+            alpha = if (value) 0.6f else 1f
+        }
+    }
+
+    /** Адрес по координатам ищем в фоне; если сервис адресов недоступен — подставляем координаты. */
+    private fun resolveAddress(location: android.location.Location) {
+        val context = context ?: return
+        setLocating(true)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (!android.location.Geocoder.isPresent()) null
+                else runCatching {
+                    @Suppress("DEPRECATION")
+                    android.location.Geocoder(context, Locale.getDefault())
+                        .getFromLocation(location.latitude, location.longitude, 1)
+                        ?.firstOrNull()?.getAddressLine(0)
+                }.getOrNull()
+            }
+            if (view == null) return@launch
+            setLocating(false)
+            if (text.isNullOrBlank()) {
+                deliveryAddress?.setText(String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude))
+                Toast.makeText(context, getString(R.string.geo_address_failed), Toast.LENGTH_LONG).show()
+            } else {
+                deliveryAddress?.setText(text)
+                deliveryAddress?.setSelection(text.length)
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        stopLocationUpdates()
+        locating = false
+        detectButton = null
+        super.onDestroyView()
     }
     companion object { private const val LOCATION_REQUEST=4102 }
 }
