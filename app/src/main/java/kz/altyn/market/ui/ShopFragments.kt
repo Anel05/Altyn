@@ -190,9 +190,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         // Потянуть ленту вниз — обновить каталог (новые товары продавцов видны без перезапуска).
         attachPullToRefresh(view.findViewById(R.id.home_scroll), model)
         if (FirebaseAuth.getInstance().currentUser != null) {
-            viewLifecycleOwner.lifecycleScope.launch {
+            val owner = viewLifecycleOwner
+            owner.lifecycleScope.launch {
                 runCatching { model.loadBuyerOrders() }
-                if (viewLifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
+                // экран могли закрыть, пока грузились заказы — тогда не рисуем (иначе вылет)
+                if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) && isAdded && getView() != null) {
                     renderFeed(view, model.products)
                 }
             }

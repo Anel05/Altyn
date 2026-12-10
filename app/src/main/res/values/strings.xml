@@ -152,6 +152,13 @@
     <string name="order_history">История заказов</string>
     <string name="payment_methods">Способы оплаты</string>
     <string name="about_app">О приложении</string>
+    <string name="about_tagline">Маркетплейс проверенных брендов Казахстана и мира</string>
+    <string name="about_version">Версия %1$s</string>
+    <string name="about_authors_title">Авторы</string>
+    <string name="about_role_1">Интерфейс покупателя и дизайн</string>
+    <string name="about_role_2">Данные, бэкенд и Seller Studio</string>
+    <string name="about_description">Altyn («золото» по-казахски) собирает в одном месте проверенные бренды: локальные и зарубежные. Лента, сторис, подписки на любимые магазины, ИИ-помощник по подаркам и удобные заказы — всё, чтобы находить особенные вещи без подделок.\n\nКурсовая работа по дисциплине «Разработка мобильных приложений», Satbayev University.</string>
+    <string name="about_made_with">Сделано с ❤ в Казахстане · 2026</string>
     <string name="sign_out">Выйти из аккаунта</string>
     <string name="language">Язык</string>
     <string name="search_history">История поиска</string>

@@ -1091,13 +1091,7 @@ private class Code39View(context:android.content.Context,private val value:Strin
     private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
 }
 
-class AboutFragment : Fragment(R.layout.fragment_shopping_flow) {
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.about_app)
-        view.findViewById<LinearLayout>(R.id.flow_body).addView(label(requireContext(), getString(R.string.about_text, getString(R.string.about_authors))))
-        view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
-    }
-}
+// «О приложении» — в AboutScreen.kt (луг с кроликами и цветами).
 
 private fun label(context: android.content.Context, value: String) = TextView(context).apply {
     text = value; textSize = 17f; setPadding(0, 12, 0, 12)
