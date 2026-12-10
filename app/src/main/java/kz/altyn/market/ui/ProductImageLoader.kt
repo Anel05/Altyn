@@ -1,6 +1,7 @@
 package kz.altyn.market.ui
 
 import android.graphics.Bitmap
+import kz.altyn.market.R
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
@@ -77,6 +78,13 @@ object ProductImageLoader {
                     if (view.tag == imageUrl) {
                         if (bitmap != null) {
                             view.setImageBitmap(bitmap)
+                            // Фото из сети появляется мягко, а не «щелчком» (из кэша — сразу).
+                            // Запоминаем «задуманную» прозрачность (обложки бывают полупрозрачными) один раз.
+                            val target = (view.getTag(R.id.image_target_alpha) as? Float)
+                                ?: view.alpha.takeIf { it > 0f }?.also { view.setTag(R.id.image_target_alpha, it) } ?: 1f
+                            view.animate().cancel()
+                            view.alpha = 0f
+                            view.animate().alpha(target).setDuration(220).start()
                             if (resizeParentToPhoto) resizeParent(view, bitmap.width, bitmap.height, maxParentHeightDp)
                         }
                         onComplete?.invoke(bitmap != null)

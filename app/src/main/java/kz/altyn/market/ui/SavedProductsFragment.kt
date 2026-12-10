@@ -298,7 +298,7 @@ class SavedProductsFragment : Fragment(R.layout.fragment_saved) {
             orientation = LinearLayout.VERTICAL
             setOnClickListener { (activity as? MainActivity)?.openProduct(product.id) }
         }
-        val frame = photo(product, 24, withBorder = true)
+        val frame = photo(product, 24, withBorder = true, swipeable = true)
         // Заполненное сердечко: товар сохранён. Нажатие убирает его из сохранённого.
         frame.addView(FrameLayout(context).apply {
             background = GradientDrawable().apply {
@@ -343,7 +343,8 @@ class SavedProductsFragment : Fragment(R.layout.fragment_saved) {
 
     // ---------- Общие элементы ----------
 
-    private fun photo(product: ShopProduct, cornerDp: Int, withBorder: Boolean = false): FrameLayout {
+    /** swipeable = true: несколько фото листаются прямо в карточке, без перехода в товар. */
+    private fun photo(product: ShopProduct, cornerDp: Int, withBorder: Boolean = false, swipeable: Boolean = false): FrameLayout {
         val context = requireContext()
         val frame = FrameLayout(context).apply {
             background = rounded(R.color.altyn_tab_track, cornerDp, withBorder)
@@ -357,6 +358,13 @@ class SavedProductsFragment : Fragment(R.layout.fragment_saved) {
             setTextColor(color(R.color.altyn_sage_green))
         }
         frame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+        val gallery = product.imageUrls.filter(String::isNotBlank).distinct()
+        if (swipeable && gallery.size > 1) {
+            val pager = PhotoPager(context).apply { contentDescription = product.name }
+            frame.addView(pager, FrameLayout.LayoutParams(-1, -1))
+            pager.setPhotos(gallery) { loaded -> placeholder.visibility = if (loaded) View.GONE else View.VISIBLE }
+            return frame
+        }
         if (!product.imageUrl.isNullOrBlank()) {
             val image = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP

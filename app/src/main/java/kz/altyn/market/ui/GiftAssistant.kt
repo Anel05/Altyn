@@ -43,6 +43,78 @@ import java.net.URL
  */
 object GiftAssistant {
 
+    /**
+     * Переписка живёт, пока открыто приложение: если открыть товар из ответа и нажать «Назад»,
+     * чат восстановится. history — для модели, transcript — для повторного показа пузырей.
+     */
+    val sessionHistory = mutableListOf<Pair<String, String>>()
+    val transcript = mutableListOf<Pair<String?, Answer?>>()
+
+    // ---------- Сохранение чата у каждого пользователя (Firestore: users/{uid}/assistant/chat) ----------
+
+    /** Чей чат сейчас в памяти. При входе под другим аккаунтом память очищается. */
+    private var sessionUid: String? = null
+    /** Переписку из Firestore уже подгрузили для этого пользователя. */
+    var loaded = false
+        private set
+    private val chatRepository by lazy { kz.altyn.market.data.repository.ChatRepository() }
+    /** Сохранение не привязано к экрану: дописывается, даже если пользователь сразу ушёл из чата. */
+    private val saveScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    fun resetFor(uid: String?) {
+        if (sessionUid == uid) return
+        sessionUid = uid
+        sessionHistory.clear()
+        transcript.clear()
+        loaded = uid == null // гостю загружать нечего
+    }
+
+    /** Подгрузить сохранённую переписку. true — что-то загрузили (и чат ещё был пуст). */
+    suspend fun loadSaved(): Boolean {
+        val uid = sessionUid ?: return false
+        val saved = runCatching { chatRepository.load() }.getOrElse { return false }
+        if (sessionUid != uid) return false
+        loaded = true
+        if (transcript.isNotEmpty() || saved.isEmpty()) return false
+        saved.forEach { message ->
+            val text = message["text"] as? String ?: return@forEach
+            if (message["role"] == "user") {
+                transcript += text to null
+                sessionHistory += "user" to text
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val answer = Answer(
+                    reply = text,
+                    productIds = (message["productIds"] as? List<Number>).orEmpty().map { it.toInt() },
+                    packaging = (message["packaging"] as? List<String>).orEmpty(),
+                    cardText = message["cardText"] as? String ?: ""
+                )
+                transcript += null to answer
+                sessionHistory += "assistant" to text
+            }
+        }
+        return transcript.isNotEmpty()
+    }
+
+    /** Записать текущую переписку пользователя в Firestore (фоном). */
+    fun persist() {
+        if (sessionUid == null) return
+        val snapshot = transcript.mapNotNull { (userText, answer) ->
+            when {
+                userText != null -> mapOf("role" to "user", "text" to userText)
+                answer != null -> mapOf(
+                    "role" to "assistant",
+                    "text" to answer.reply,
+                    "productIds" to answer.productIds,
+                    "packaging" to answer.packaging,
+                    "cardText" to answer.cardText
+                )
+                else -> null
+            }
+        }
+        saveScope.launch { runCatching { chatRepository.save(snapshot) } }
+    }
+
     data class Answer(
         val reply: String,
         val productIds: List<Int>,
@@ -152,7 +224,7 @@ object GiftAssistant {
 class GiftChatFragment : Fragment() {
 
     private val model: ShopViewModel by activityViewModels()
-    private val history = mutableListOf<Pair<String, String>>()
+    private val history get() = GiftAssistant.sessionHistory
     private lateinit var messages: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
@@ -201,27 +273,41 @@ class GiftChatFragment : Fragment() {
 
         // Быстрые подсказки
         val chipRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        // Подсказки — карточки с объёмными иконками (как в референсе): нажатие отправляет вопрос.
         listOf(
-            getString(R.string.ai_chip_mom),
-            getString(R.string.ai_chip_colleague),
-            getString(R.string.ai_chip_partner),
-            getString(R.string.ai_chip_friend),
-            getString(R.string.ai_chip_wrap)
-        ).forEach { prompt ->
-            chipRow.addView(TextView(context).apply {
-                text = prompt
-                font(14f, 500, R.color.altyn_graphite)
+            getString(R.string.ai_chip_mom) to ClayIconView.Kind.FLOWER,
+            getString(R.string.ai_chip_colleague) to ClayIconView.Kind.CUP,
+            getString(R.string.ai_chip_partner) to ClayIconView.Kind.HEART,
+            getString(R.string.ai_chip_friend) to ClayIconView.Kind.STAR,
+            getString(R.string.ai_chip_wrap) to ClayIconView.Kind.GIFT
+        ).forEachIndexed { index, (prompt, icon) ->
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(14))
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
+                    cornerRadius = dp(24).toFloat()
                     setColor(color(R.color.altyn_card_white))
                     setStroke(dp(1), color(R.color.altyn_card_border))
                 }
-                setPadding(dp(14), dp(9), dp(14), dp(9))
                 setOnClickListener { send(prompt) }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            card.addView(ClayIconView(context, icon), LinearLayout.LayoutParams(dp(64), dp(64)))
+            card.addView(TextView(context).apply {
+                text = prompt
+                maxLines = 3
+                font(15f, 600, R.color.altyn_graphite)
+                setPadding(0, dp(8), 0, 0)
+            })
+            chipRow.addView(card, LinearLayout.LayoutParams(dp(150), -1).apply { marginEnd = dp(10) })
+            // Карточки выезжают по очереди
+            card.alpha = 0f
+            card.translationY = dp(16).toFloat()
+            card.animate().alpha(1f).translationY(0f).setStartDelay(80L * index).setDuration(320).start()
         }
         chips = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(4), dp(8), dp(4))
             addView(chipRow)
         }
         root.addView(chips, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -265,14 +351,31 @@ class GiftChatFragment : Fragment() {
         if (!GiftAssistant.isConfigured) {
             errorBubble(getString(R.string.ai_key_missing))
         }
+        // Возвращаем прежнюю переписку: из памяти (после «Назад») или из Firestore (после входа) — в onViewCreated.
+        GiftAssistant.resetFor(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)
+        if (GiftAssistant.transcript.isNotEmpty()) replayTranscript()
         return screen
     }
 
     private var imeShown = false
     private var imeListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
 
+    private fun replayTranscript() {
+        chips.visibility = View.GONE
+        GiftAssistant.transcript.forEach { (userText, answer) ->
+            userText?.let(::userBubble)
+            answer?.let(::assistantBubble)
+        }
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (!GiftAssistant.loaded) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (GiftAssistant.loadSaved() && !busy) replayTranscript()
+            }
+        }
         // Когда открыта клавиатура, прячем навбар, чтобы поле ввода было прямо над ней.
         val column = view.findViewWithTag<View>("nav_inset") ?: return
         val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
@@ -314,6 +417,7 @@ class GiftChatFragment : Fragment() {
         chips.visibility = View.GONE
         userBubble(text)
         history += "user" to text
+        GiftAssistant.transcript += text to null
         val typing = typingBubble()
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -321,14 +425,23 @@ class GiftChatFragment : Fragment() {
                 val answer = GiftAssistant.ask(history, model.products, replyLanguage())
                 messages.removeView(typing)
                 history += "assistant" to answer.reply.ifBlank { getString(R.string.ai_default_reply) }
+                GiftAssistant.transcript += null to answer
+                GiftAssistant.persist()
                 assistantBubble(answer)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Ушли с экрана, не дождавшись ответа: убираем неотвеченный вопрос, чтобы чат не «завис».
+                history.removeLastOrNull()
+                GiftAssistant.transcript.removeLastOrNull()
+                throw e
             } catch (e: GiftAssistant.AssistantException) {
                 messages.removeView(typing)
                 history.removeLastOrNull()
+                GiftAssistant.transcript.removeLastOrNull()
                 errorBubble(if (e.arg != null) getString(e.messageRes, e.arg) else getString(e.messageRes))
             } catch (e: Exception) {
                 messages.removeView(typing)
                 history.removeLastOrNull()
+                GiftAssistant.transcript.removeLastOrNull()
                 errorBubble(getString(R.string.ai_failed))
             } finally {
                 busy = false

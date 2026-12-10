@@ -110,7 +110,7 @@ object DemoCards {
     private const val KEY_DEFAULT = "demo_card_default"
 
     fun all(context: Context): List<SavedCard> {
-        val raw = prefs(context).getString(KEY_CARDS, null) ?: return emptyList()
+        val raw = prefs(context).getString(userKey(KEY_CARDS), null) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).map { i ->
@@ -129,11 +129,11 @@ object DemoCards {
 
     fun defaultCard(context: Context): SavedCard? {
         val cards = all(context)
-        val id = prefs(context).getString(KEY_DEFAULT, null)
+        val id = prefs(context).getString(userKey(KEY_DEFAULT), null)
         return cards.firstOrNull { it.id == id } ?: cards.firstOrNull()
     }
 
-    fun setDefault(context: Context, id: String) = prefs(context).edit().putString(KEY_DEFAULT, id).apply()
+    fun setDefault(context: Context, id: String) = prefs(context).edit().putString(userKey(KEY_DEFAULT), id).apply()
 
     /** Сохраняет только безопасные данные. Полный номер и CVV сюда не передаются. */
     fun add(context: Context, brand: CardBrand, last4: String, expiry: String, holder: String, outcome: DemoOutcome): SavedCard {
@@ -153,7 +153,7 @@ object DemoCards {
                     .put("expiry", c.expiry).put("holder", c.holder).put("outcome", c.outcome.name)
             )
         }
-        prefs(context).edit().putString(KEY_CARDS, array.toString()).apply()
+        prefs(context).edit().putString(userKey(KEY_CARDS), array.toString()).apply()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -517,6 +517,8 @@ class PaymentFragment : Fragment() {
 
     private val address by lazy { requireArguments().getString(ARG_ADDRESS).orEmpty() }
     private val deliveryFee by lazy { requireArguments().getLong(ARG_FEE) }
+    /** COURIER или PICKUP: курьер может быть бесплатным (от 10 000 ₸), поэтому способ передаём явно. */
+    private val deliveryMethod by lazy { requireArguments().getString(ARG_METHOD) ?: if (deliveryFee > 0) "COURIER" else "PICKUP" }
     private val amount: Long get() = model.cartTotal() + deliveryFee
 
     override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -699,10 +701,15 @@ class PaymentFragment : Fragment() {
             }
             status.text = getString(R.string.paid_creating_order)
             try {
-                val orders = model.checkoutWithFirestore(address)
-                requireContext().getSharedPreferences("altyn_shopping", 0).edit().putString("address", address).apply()
-                val orderId = if (orders.size == 1) orders.first().orderId
-                else getString(R.string.orders_multi, resources.getQuantityString(R.plurals.orders, orders.size, orders.size), orders.joinToString { it.orderId })
+                val orders = model.checkoutWithFirestore(
+                    address,
+                    deliveryMethod = deliveryMethod,
+                    deliveryFee = deliveryFee,
+                    paymentMethod = "CARD"
+                )
+                requireContext().getSharedPreferences("altyn_shopping", 0).edit().putString(userKey(KEY_ADDRESS), address).apply()
+                val orderId = if (orders.size == 1) orders.first().number()
+                else getString(R.string.orders_multi, resources.getQuantityString(R.plurals.orders, orders.size, orders.size), orders.joinToString { it.number() })
                 (activity as? MainActivity)?.refreshCartBadge()
                 parentFragmentManager.commit {
                     replace(R.id.fragment_container, OrderSuccessFragment.newInstance(orderId))
@@ -710,7 +717,7 @@ class PaymentFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 android.util.Log.e("ALTYN_PAYMENT", "Оплата прошла, но заказ не создан", e)
-                showDeclined(box, e.localizedMessage ?: getString(R.string.order_failed_no_charge))
+                showDeclined(box, requireContext().friendlyError(e.localizedMessage, R.string.order_failed_no_charge))
             }
         }
     }
@@ -746,10 +753,12 @@ class PaymentFragment : Fragment() {
     companion object {
         private const val ARG_ADDRESS = "address"
         private const val ARG_FEE = "delivery_fee"
-        fun newInstance(address: String, deliveryFee: Long) = PaymentFragment().apply {
+        private const val ARG_METHOD = "delivery_method"
+        fun newInstance(address: String, deliveryFee: Long, deliveryMethod: String) = PaymentFragment().apply {
             arguments = Bundle().apply {
                 putString(ARG_ADDRESS, address)
                 putLong(ARG_FEE, deliveryFee)
+                putString(ARG_METHOD, deliveryMethod)
             }
         }
     }

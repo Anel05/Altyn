@@ -4,6 +4,12 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Общие функции
+    // Характеристики товара (заполняет продавец): список до 12 пунктов или поля нет.
+    function validSpecs() {
+      return !('specs' in request.resource.data)
+        || (request.resource.data.specs is list && request.resource.data.specs.size() <= 12);
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
@@ -119,6 +125,17 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/stores/$(storeId));
         allow update: if false;
       }
+
+      // Переписка с ИИ-помощником по подаркам: users/{uid}/assistant/chat (видит только сам пользователь)
+      match /assistant/{docId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && docId == "chat"
+          && request.resource.data.keys().hasOnly(["messages", "updatedAt"])
+          && request.resource.data.messages is list
+          && request.resource.data.messages.size() <= 40
+          && request.resource.data.updatedAt is int;
+      }
     }
 
     // Магазины
@@ -226,8 +243,10 @@ service cloud.firestore {
           "reviewCount",
           "orderCount",
           "createdAt",
-          "isActive"
-        ]);
+          "isActive",
+          "specs"
+        ])
+        && validSpecs();
 
       allow update: if isSignedIn()
         && resource.data.sellerId == request.auth.uid
@@ -245,8 +264,10 @@ service cloud.firestore {
             "stock",
             "categoryId",
             "images",
-            "isActive"
-          ]);
+            "isActive",
+            "specs"
+          ])
+        && validSpecs();
 
       // Покупатель: списание остатка при заказе и возврат при отмене
       allow update: if isBuyerStockChange();

@@ -1,6 +1,7 @@
 package kz.altyn.market.ui.seller
 
 import android.net.Uri
+import kz.altyn.market.ui.friendlyError
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
@@ -15,6 +16,9 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kz.altyn.market.R
 import kz.altyn.market.data.model.Product
@@ -65,6 +69,9 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
         val availableCategories = SellerCategories.labels(requireContext())
         categoryInput.setAdapter(ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, availableCategories))
         categoryInput.setOnClickListener { categoryInput.showDropDown() }
+
+        val specsEditor = SpecsEditor(requireContext())
+        view.findViewById<android.widget.FrameLayout>(R.id.product_specs_container).addView(specsEditor)
 
         val saveButton =
             view.findViewById<MaterialButton>(R.id.save_product_button)
@@ -132,12 +139,22 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
 
             saveButton.isEnabled = false
             selectImageButton.isEnabled = false
+            // Сразу показываем, что идёт сохранение: фото грузятся несколько секунд.
+            saveButton.text = getString(
+                if (selectedImageUris.isEmpty()) R.string.seller_product_saving else R.string.seller_uploading_photos
+            )
+            Toast.makeText(requireContext(), R.string.seller_product_saving, Toast.LENGTH_SHORT).show()
 
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val imageUrls = selectedImageUris.map { uri ->
-                        CloudinaryUploader.uploadImage(requireContext(), uri)
+                    // Фото загружаем параллельно, а не по очереди — так в разы быстрее.
+                    val context = requireContext().applicationContext
+                    val imageUrls = coroutineScope {
+                        selectedImageUris.map { uri ->
+                            async { CloudinaryUploader.uploadImage(context, uri) }
+                        }.awaitAll()
                     }
+                    saveButton.text = getString(R.string.seller_product_saving)
 
                     productViewModel.addProduct(
                         Product(
@@ -149,16 +166,18 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                             stock = stock,
                             categoryId = category,
                             images = imageUrls,
-                            isActive = true
+                            isActive = true,
+                            specs = specsEditor.specs()
                         )
                     )
                 } catch (e: Exception) {
                     saveButton.isEnabled = true
                     selectImageButton.isEnabled = true
+                    saveButton.text = getString(R.string.seller_save_product)
 
                     Toast.makeText(
                         requireContext(),
-                        e.message ?: getString(R.string.seller_image_upload_failed),
+                        requireContext().friendlyError(e.message, R.string.seller_image_upload_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -184,9 +203,10 @@ class AddProductFragment : Fragment(R.layout.fragment_add_product) {
                     }
 
                     if (!state.error.isNullOrBlank()) {
+                        saveButton.text = getString(R.string.seller_save_product)
                         Toast.makeText(
                             requireContext(),
-                            state.error,
+                            requireContext().friendlyError(state.error),
                             Toast.LENGTH_LONG
                         ).show()
                     }

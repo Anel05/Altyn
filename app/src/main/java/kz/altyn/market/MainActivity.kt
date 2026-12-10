@@ -27,7 +27,6 @@ import kz.altyn.market.ui.OnboardingFragment
 import kz.altyn.market.ui.ProfileFragment
 import kz.altyn.market.ui.ProductDetailFragment
 import kz.altyn.market.ui.SavedProductsFragment
-import kz.altyn.market.ui.CompareProductsFragment
 import kz.altyn.market.ui.SearchFragment
 import kz.altyn.market.ui.SplashFragment
 import kz.altyn.market.viewmodel.ShopViewModel
@@ -43,9 +42,17 @@ class MainActivity : AppCompatActivity() {
     private val preferences by lazy { getSharedPreferences("altyn_preferences", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Тема (системная / светлая / тёмная) из настроек профиля — до создания экрана.
+        kz.altyn.market.ui.ThemePrefs.apply(this)
         super.onCreate(savedInstanceState)
+        // Дисковый кэш фото (50 МБ): после перезапуска картинки открываются с телефона, без повторной загрузки
+        if (android.net.http.HttpResponseCache.getInstalled() == null) {
+            runCatching { android.net.http.HttpResponseCache.install(java.io.File(cacheDir, "http_images"), 50L * 1024 * 1024) }
+        }
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+        // Уведомления внутри приложения: заказы и новинки в реальном времени (без Cloud Functions)
+        kz.altyn.market.ui.NotificationHub.attach(this)
         bottomNavigation = findViewById(R.id.bottom_navigation)
         navItems = findViewById(R.id.nav_items)
         navSelection = findViewById(R.id.nav_selection)
@@ -79,18 +86,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        if (savedInstanceState == null) showStartup()
+        if (savedInstanceState == null) {
+            showStartup()
+            // Новогодний приветственный экран с 3D-кроликом (~3 с) поверх загружающейся ленты
+            kz.altyn.market.ui.WelcomeSplash.show(this)
+        }
     }
 
     private fun showStartup() {
         if (preferences.getBoolean(KEY_ONBOARDING_DONE, false)) {
             navigateToTab(R.id.nav_home)
         } else {
-            bottomNavigation.visibility = android.view.View.GONE
-            supportFragmentManager.commit { replace(R.id.fragment_container, SplashFragment()) }
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (!isFinishing && !preferences.getBoolean(KEY_ONBOARDING_DONE, false)) showOnboarding()
-            }, 700)
+            // Заставку теперь показывает WelcomeSplash поверх онбординга
+            showOnboarding()
         }
     }
 
@@ -156,11 +164,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Витрина бренда: обложка, подписка и все товары магазина. */
+    fun openStore(storeId: String) {
+        if (storeId.isBlank()) return
+        openUtilityScreen(kz.altyn.market.ui.StoreFragment.newInstance(storeId), "store")
+    }
+
     fun openFavorites() = openUtilityScreen(SavedProductsFragment(), "favorites")
     fun openGiftAssistant() = navigateToTab(R.id.nav_search)
     fun openCheckout() = openUtilityScreen(kz.altyn.market.ui.CheckoutFragment(), "checkout")
 
-    fun openCompare() = openUtilityScreen(CompareProductsFragment(), "compare")
 
     private fun openUtilityScreen(fragment: androidx.fragment.app.Fragment, name: String) {
         bottomNavigation.visibility = android.view.View.VISIBLE
@@ -227,13 +240,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun recentlyViewedIds(): List<Int> =
-        preferences.getString(KEY_RECENT, "").orEmpty()
+        preferences.getString(kz.altyn.market.ui.userKey(KEY_RECENT), "").orEmpty()
             .split(',')
             .mapNotNull(String::toIntOrNull)
 
     private fun rememberRecentlyViewed(productId: Int) {
         val updated = (listOf(productId) + recentlyViewedIds().filter { it != productId }).take(MAX_RECENT)
-        preferences.edit().putString(KEY_RECENT, updated.joinToString(",")).apply()
+        preferences.edit().putString(kz.altyn.market.ui.userKey(KEY_RECENT), updated.joinToString(",")).apply()
+    }
+
+    override fun onDestroy() {
+        kz.altyn.market.ui.NotificationHub.detach(this)
+        super.onDestroy()
     }
 
     fun refreshCartBadge() {

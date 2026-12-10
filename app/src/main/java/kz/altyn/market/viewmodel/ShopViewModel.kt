@@ -64,12 +64,34 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     val favorites = mutableSetOf<Int>()
     val compared = mutableSetOf<Int>()
 
-    init {
+    /**
+     * Ключ настроек для текущего аккаунта: корзина и избранное у каждого пользователя свои,
+     * даже если на одном телефоне входят разные люди («favorites_<uid>», гость — «_guest»).
+     */
+    private fun userKey(base: String) = "${base}_${auth.currentUser?.uid ?: "guest"}"
+
+    private fun restoreFavorites() {
+        favorites.clear()
         favorites.addAll(
-            preferences.getStringSet("favorites", emptySet())
+            preferences.getStringSet(userKey("favorites"), emptySet())
                 .orEmpty()
                 .mapNotNull(String::toIntOrNull)
         )
+    }
+
+    /**
+     * Сменился аккаунт (вход или выход): подгружаем корзину, избранное, подписки и заказы
+     * именно этого пользователя. Вызывать после входа и после выхода.
+     */
+    fun switchUser() {
+        restoreFavorites()
+        restoreCart()
+        _buyerOrders.value = emptyList()
+        loadFollowedStores()
+    }
+
+    init {
+        restoreFavorites()
 
         compared.addAll(
             preferences.getStringSet("compared", emptySet())
@@ -127,6 +149,12 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
                         storeReviewCount = store.reviewCount,
                         oldPrice = product.oldPrice?.let(::formatPrice),
                         description = product.description,
+                        // Характеристики от продавца (а не заглушки по умолчанию)
+                        features = product.specs.mapNotNull { spec ->
+                            val name = spec["name"].orEmpty().trim()
+                            val value = spec["value"].orEmpty().trim()
+                            if (name.isEmpty() || value.isEmpty()) null else name to value
+                        },
                         seller = store.name,
                         stock = product.stock,
                         isNew = product.createdAt > 0L && System.currentTimeMillis() - product.createdAt <= 30L * 24 * 60 * 60 * 1000
@@ -345,8 +373,8 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         if (product.firestoreId.isBlank()) "local:${product.id}" else "firestore:${product.firestoreId}"
 
     private fun restoreCart() {
-        val savedKeys = preferences.getStringSet("cart", emptySet()).orEmpty()
-        val savedQuantities = preferences.getStringSet("cart_quantities", emptySet()).orEmpty()
+        val savedKeys = preferences.getStringSet(userKey("cart"), emptySet()).orEmpty()
+        val savedQuantities = preferences.getStringSet(userKey("cart_quantities"), emptySet()).orEmpty()
             .mapNotNull { entry -> entry.substringBefore('=').takeIf(String::isNotBlank)?.let { it to entry.substringAfter('=').toIntOrNull() } }
             .filter { it.second != null }.associate { it.first to it.second!! }
         cart.clear()
@@ -360,8 +388,8 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun saveCart() {
         preferences.edit()
-            .putStringSet("cart", cart.map(::cartKey).toSet())
-            .putStringSet("cart_quantities", cart.map { "${cartKey(it)}=${cartQuantities[cartKey(it)] ?: 1}" }.toSet())
+            .putStringSet(userKey("cart"), cart.map(::cartKey).toSet())
+            .putStringSet(userKey("cart_quantities"), cart.map { "${cartKey(it)}=${cartQuantities[cartKey(it)] ?: 1}" }.toSet())
             .apply()
     }
 
@@ -375,7 +403,7 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
             true
         }
 
-        saveIds("favorites", favorites)
+        saveIds(userKey("favorites"), favorites)
         return added
     }
 

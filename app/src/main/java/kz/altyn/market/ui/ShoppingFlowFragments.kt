@@ -28,6 +28,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+
 /**
  * Оформление заказа в стиле Altyn: доставка и оплата — карточки-переключатели,
  * адрес с определением по геолокации, состав заказа, расчёт итога и кнопка снизу.
@@ -120,7 +121,8 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
         val deliveryHolder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val paymentHolder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        fun fee() = if (courier) 1500L else 0L
+        // Курьер: 1 500 ₸, от 10 000 ₸ — бесплатно; пункт выдачи — всегда бесплатно.
+        fun fee() = if (courier) courierFee(model.cartTotal()) else 0L
         fun renderTotals() {
             totals.removeAllViews()
             fun line(label: String, value: String, bold: Boolean) = totals.addView(LinearLayout(ctx).apply {
@@ -137,7 +139,7 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
         }
         fun renderDelivery() {
             deliveryHolder.removeAllViews()
-            option(deliveryHolder, R.drawable.ic_line_package, getString(R.string.courier), getString(R.string.courier_sub), courier) { courier = true; renderDelivery(); renderTotals() }
+            option(deliveryHolder, R.drawable.ic_line_package, getString(R.string.courier), getString(if (courierFee(model.cartTotal()) == 0L) R.string.courier_sub_free else R.string.courier_sub), courier) { courier = true; renderDelivery(); renderTotals() }
             option(deliveryHolder, R.drawable.ic_line_store, getString(R.string.pickup), getString(R.string.pickup_sub), !courier) { courier = false; renderDelivery(); renderTotals() }
         }
         fun renderPayment() {
@@ -173,7 +175,7 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
             setHintTextColor(c(R.color.altyn_field_hint))
             background = GradientDrawable().apply { cornerRadius = flowDp(14).toFloat(); setColor(c(R.color.altyn_tab_track)) }
             setPadding(flowDp(14), flowDp(14), flowDp(14), flowDp(14))
-            setText(ctx.getSharedPreferences("altyn_shopping", 0).getString("address", ""))
+            setText(ctx.getSharedPreferences("altyn_shopping", 0).getString(userKey(KEY_ADDRESS), ""))
         }
         deliveryAddress = address
         addressCard.addView(address, LinearLayout.LayoutParams(-1, -2).apply { topMargin = flowDp(12) })
@@ -242,8 +244,8 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
             val deliveryLabel = if (courier) "Курьер — 1 500 ₸" else "Пункт выдачи — бесплатно"
             if (payByCard) {
                 // Оплата картой: сохранённая карта или форма новой; заказ — только после успешной оплаты.
-                ctx.getSharedPreferences("altyn_shopping", 0).edit().putString("address", addr).apply()
-                parentFragmentManager.commit { replace(R.id.fragment_container, PaymentFragment.newInstance(addr, fee())); addToBackStack("payment") }
+                ctx.getSharedPreferences("altyn_shopping", 0).edit().putString(userKey(KEY_ADDRESS), addr).apply()
+                parentFragmentManager.commit { replace(R.id.fragment_container, PaymentFragment.newInstance(addr, fee(), if (courier) "COURIER" else "PICKUP")); addToBackStack("payment") }
                 return@setOnClickListener
             }
             createOrder(addr, deliveryLabel, "При получении · учебная оплата")
@@ -266,13 +268,22 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
                 ?: return@launch
 
             actionButton.isEnabled = false
+            // Сразу показываем, что заказ оформляется (запись в базу занимает пару секунд).
+            actionButton.text = getString(R.string.placing_order)
+            Toast.makeText(requireContext(), R.string.placing_order, Toast.LENGTH_SHORT).show()
 
             try {
-                val orders = model.checkoutWithFirestore(addr)
-                val orderId = if (orders.size == 1) orders.first().orderId else getString(R.string.orders_multi, resources.getQuantityString(R.plurals.orders, orders.size, orders.size), orders.joinToString { it.orderId })
+                // Доставка и оплата — кодами (их проверяют правила Firestore), итог = товары + доставка.
+                val orders = model.checkoutWithFirestore(
+                    addr,
+                    deliveryMethod = if (courier) "COURIER" else "PICKUP",
+                    deliveryFee = if (courier) courierFee(model.cartTotal()) else 0L,
+                    paymentMethod = "CASH_ON_DELIVERY"
+                )
+                val orderId = if (orders.size == 1) orders.first().number() else getString(R.string.orders_multi, resources.getQuantityString(R.plurals.orders, orders.size, orders.size), orders.joinToString { it.number() })
 
                 prefs.edit()
-                    .putString("address", addr)
+                    .putString(userKey(KEY_ADDRESS), addr)
                     .apply()
 
                 parentFragmentManager.commit {
@@ -294,11 +305,12 @@ class CheckoutFragment : Fragment(R.layout.fragment_shopping_flow) {
 
                 Toast.makeText(
                     requireContext(),
-                    e.localizedMessage ?: getString(R.string.order_failed),
+                    requireContext().friendlyError(e.localizedMessage, R.string.order_failed),
                     Toast.LENGTH_LONG
                 ).show()
 
                 actionButton.isEnabled = true
+                actionButton.text = getString(R.string.place_order_btn, money(model.cartTotal() + if (courier) courierFee(model.cartTotal()) else 0L))
             }
         }
     }
@@ -399,474 +411,670 @@ class OrderSuccessFragment : Fragment(R.layout.fragment_shopping_flow) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.order_placed)
         val body=view.findViewById<LinearLayout>(R.id.flow_body).apply { gravity=android.view.Gravity.CENTER }
-        val check=TextView(requireContext()).apply { text="✓"; textSize=64f; setTypeface(null,android.graphics.Typeface.BOLD); includeFontPadding=false; gravity=android.view.Gravity.CENTER; setTextColor(Color.WHITE); background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(Color.rgb(31,134,91)) }; alpha=0f; scaleX=.25f; scaleY=.25f; rotation=-25f }
-        body.addView(check,LinearLayout.LayoutParams((112*resources.displayMetrics.density).toInt(),(112*resources.displayMetrics.density).toInt()).apply { gravity=android.view.Gravity.CENTER; bottomMargin=24 })
-        check.animate().alpha(1f).rotation(0f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(OvershootInterpolator(1.4f)).start()
+        // Милая анимация: кролик в цветочной шляпке упаковывает заказ в коробку.
+        val bunny = BunnyPackingView(requireContext()).apply {
+            contentDescription = getString(R.string.bunny_packing_cd)
+            alpha = 0f; scaleX = .6f; scaleY = .6f
+        }
+        body.addView(bunny, LinearLayout.LayoutParams(-1, flowDp(230)).apply { gravity = android.view.Gravity.CENTER; bottomMargin = flowDp(12) })
+        bunny.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(OvershootInterpolator(1.2f)).start()
         body.addView(label(requireContext(), getString(R.string.order_thanks, arguments?.getString("id").orEmpty())).apply { gravity=android.view.Gravity.CENTER; textSize=18f })
         view.findViewById<Button>(R.id.flow_action).apply { text = getString(R.string.my_orders); setOnClickListener { parentFragmentManager.commit { replace(R.id.fragment_container, OrdersFragment()); addToBackStack("orders") } } }
     }
     companion object { fun newInstance(id: String) = OrderSuccessFragment().apply { arguments = Bundle().apply { putString("id", id) } } }
 }
 
+/**
+ * «Мои заказы»: шапка с круглой «Назад», вкладки «Активные / Завершённые» с плавающей таблеткой,
+ * карточки заказов (статус цветной плашкой, мини-шкала прогресса, фото товаров, сумма).
+ */
 class OrdersFragment : Fragment(R.layout.fragment_shopping_flow) {
     private val model: ShopViewModel by activityViewModels()
+    private var showCompleted = false
+    private var indicator: TabIndicator? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.my_orders)
-        view.findViewById<TextView>(R.id.flow_back).apply {
-            visibility = View.VISIBLE
-            setOnClickListener {
-                (activity as? MainActivity)?.returnToProfile()
-            }
-        }
+        val ctx = requireContext()
+        view.setBackgroundColor(c(R.color.altyn_warm_white))
+        view.setPadding(dp(16), dp(14), dp(16), 0)
+        view.findViewById<TextView>(R.id.flow_title).visibility = View.GONE
+        view.findViewById<TextView>(R.id.flow_back).visibility = View.GONE
+        view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
         val body = view.findViewById<LinearLayout>(R.id.flow_body)
         body.removeAllViews()
+        body.setPadding(0, 0, 0, dp(24))
 
-        val tabs = LinearLayout(requireContext()).apply {
+        // Шапка
+        val subtitle = TextView(ctx).apply { font(14f, 400, R.color.altyn_field_hint) }
+        body.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(4, 4, 4, 4)
-            background = rounded(0xFFEFEDE8.toInt())
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(FrameLayout(ctx).apply {
+                setBackgroundResource(R.drawable.bg_home_circle)
+                contentDescription = getString(R.string.back)
+                addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_line_chevron_left); setColorFilter(c(R.color.altyn_graphite)) },
+                    FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
+                setOnClickListener { (activity as? MainActivity)?.returnToProfile() }
+            }, LinearLayout.LayoutParams(dp(52), dp(52)))
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), 0, 0, 0)
+                addView(TextView(ctx).apply { text = getString(R.string.my_orders); font(24f, 600, R.color.altyn_graphite) })
+                addView(subtitle)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+
+        // Вкладки с плавающей таблеткой
+        val tabs = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setBackgroundResource(R.drawable.bg_home_tabs)
         }
-        val active = TextView(requireContext()).apply {
-            text = getString(R.string.orders_active); gravity = android.view.Gravity.CENTER
-            textSize = 15f; setPadding(12, 12, 12, 12)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        val completed = TextView(requireContext()).apply {
-            text = getString(R.string.orders_completed); gravity = android.view.Gravity.CENTER
-            textSize = 15f; setPadding(12, 12, 12, 12)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        tabs.addView(active); tabs.addView(completed); body.addView(tabs)
-        val list = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        fun tab(textRes: Int) = TextView(ctx).apply { text = getString(textRes); gravity = android.view.Gravity.CENTER }
+        val active = tab(R.string.orders_active)
+        val completed = tab(R.string.orders_completed)
+        tabs.addView(active, LinearLayout.LayoutParams(0, -1, 1f))
+        tabs.addView(completed, LinearLayout.LayoutParams(0, -1, 1f))
+        body.addView(tabs, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(18) })
+        indicator = TabIndicator(tabs, c(R.color.altyn_card_white), dp(19).toFloat())
+
+        val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, 0) }
         body.addView(list)
-        var showCompleted = false
 
-        fun statusLabel(status: String) = when (status) {
-            "PENDING" -> getString(R.string.status_pending)
-            "PROCESSING" -> getString(R.string.status_processing)
-            "SHIPPED" -> getString(R.string.status_shipped)
-            "DELIVERED" -> getString(R.string.status_delivered)
-            "CANCELLED" -> getString(R.string.status_cancelled)
-            else -> status
+        fun styleTabs() {
+            active.font(14f, if (!showCompleted) 600 else 500, if (!showCompleted) R.color.altyn_forest_green else R.color.altyn_graphite)
+            completed.font(14f, if (showCompleted) 600 else 500, if (showCompleted) R.color.altyn_forest_green else R.color.altyn_graphite)
         }
-
-        var emptyRabbitAnimator: android.animation.ValueAnimator? = null
-        fun render() {
-            emptyRabbitAnimator?.cancel()
-            emptyRabbitAnimator = null
-            list.removeAllViews()
-            val filtered = model.buyerOrders.value.filter {
-                if (showCompleted) it.status == "DELIVERED" || it.status == "CANCELLED"
-                else it.status != "DELIVERED" && it.status != "CANCELLED"
-            }
-            if (filtered.isEmpty()) {
-                val empty = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = android.view.Gravity.CENTER
-                    setPadding(20, 26, 20, 28)
-                    minimumHeight = (440 * resources.displayMetrics.density).toInt()
-                }
-                val rabbit = TextView(requireContext()).apply {
-                    text = "🐰"
-                    textSize = 76f
-                    gravity = android.view.Gravity.CENTER
-                    contentDescription = getString(R.string.bunny_cd)
-                }
-                empty.addView(rabbit, LinearLayout.LayoutParams(-1, (112 * resources.displayMetrics.density).toInt()))
-                emptyRabbitAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 950
-                    repeatCount = android.animation.ValueAnimator.INFINITE
-                    repeatMode = android.animation.ValueAnimator.REVERSE
-                    addUpdateListener { animation ->
-                        val phase = animation.animatedValue as Float
-                        rabbit.translationY = -8 * resources.displayMetrics.density * phase
-                        rabbit.rotation = -2f * phase
-                    }
-                    start()
-                }
-                empty.addView(label(requireContext(), getString(if (showCompleted)
-                    R.string.no_completed_orders else R.string.no_active_orders)).apply {
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(Color.rgb(49, 93, 73))
-                    textSize = 19f
-                    setPadding(8, 18, 8, 8)
-                })
-                empty.addView(label(requireContext(), getString(if (showCompleted)
-                    R.string.completed_hint
-                else R.string.active_hint)).apply {
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFF77776F.toInt())
-                    textSize = 14f
-                    setPadding(12, 0, 12, 0)
-                })
-                list.addView(empty, LinearLayout.LayoutParams(-1, -2))
-                return
-            }
-            filtered.forEach { order ->
-                val card = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL; setPadding(16, 14, 16, 14)
-                    background = rounded(Color.WHITE)
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 }
-                }
-                val head = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-                }
-                head.addView(TextView(requireContext()).apply {
-                    text = getString(R.string.order_n, order.orderId.take(10)); textSize = 15f
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(Color.rgb(38, 61, 48))
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                })
-                head.addView(TextView(requireContext()).apply {
-                    text = statusLabel(order.status).uppercase(); textSize = 11f
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(Color.rgb(31, 77, 58)); background = rounded(0xFFE6F3E9.toInt())
-                    setPadding(10, 6, 10, 6)
-                })
-                card.addView(head)
-                card.addView(TextView(requireContext()).apply {
-                    text = SimpleDateFormat("dd MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt))
-                    textSize = 12f; setTextColor(0xFF77776F.toInt()); setPadding(0, 6, 0, 10)
-                })
-                card.addView(TextView(requireContext()).apply {
-                    text = order.items.joinToString("\n") { "• ${it.name} ×${it.quantity}" }
-                    textSize = 15f; setTextColor(0xFF303B34.toInt()); setPadding(0, 4, 0, 10)
-                })
-                card.addView(TextView(requireContext()).apply {
-                    text = order.address; textSize = 12f
-                    setTextColor(0xFF77776F.toInt()); setPadding(0, 10, 0, 8)
-                })
-                card.addView(TextView(requireContext()).apply {
-                    text = getString(R.string.total_amount, "%,.0f".format(Locale.US, order.total).replace(',', ' ') + " ₸")
-                    textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(Color.rgb(38, 61, 48)); gravity = android.view.Gravity.END
-                })
-                card.setOnClickListener {
-                    parentFragmentManager.commit {
-                        replace(R.id.fragment_container, OrderDetailFragment.newInstance(order.orderId))
-                        addToBackStack("order_detail")
-                    }
-                }
-                list.addView(card)
-            }
-        }
-
-        fun select(done: Boolean) {
+        fun select(done: Boolean, animate: Boolean) {
+            if (animate && done == showCompleted) return
+            val direction = if (done) 1 else -1
             showCompleted = done
-            active.background = if (done) null else rounded(Color.WHITE)
-            completed.background = if (done) rounded(Color.WHITE) else null
-            render()
+            styleTabs()
+            indicator?.select(if (done) completed else active, animate)
+            if (animate) list.slideSwap(direction) { render(list, subtitle) } else render(list, subtitle)
         }
-        active.setOnClickListener { select(false) }
-        completed.setOnClickListener { select(true) }
-        view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
-        select(false)
-        list.addView(label(requireContext(), getString(R.string.orders_loading_dots)).apply { gravity = android.view.Gravity.CENTER })
+        active.setOnClickListener { select(false, animate = true) }
+        completed.setOnClickListener { select(true, animate = true) }
+        styleTabs()
+        indicator?.select(active, animate = false)
+        list.addView(TextView(ctx).apply {
+            text = getString(R.string.orders_loading_dots)
+            gravity = android.view.Gravity.CENTER
+            font(15f, 400, R.color.altyn_field_hint)
+            setPadding(0, dp(40), 0, 0)
+        })
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 model.loadBuyerOrders()
-                render()
+                render(list, subtitle)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 list.removeAllViews()
-                list.addView(label(requireContext(), e.localizedMessage ?: getString(R.string.orders_load_failed)).apply {
+                list.addView(TextView(ctx).apply {
+                    text = ctx.friendlyError(e.localizedMessage, R.string.orders_load_failed)
                     gravity = android.view.Gravity.CENTER
+                    font(15f, 400, R.color.altyn_field_hint)
+                    setPadding(0, dp(40), 0, 0)
                 })
             }
         }
     }
-}
 
-class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
-    private val model: ShopViewModel by activityViewModels()
+    override fun onDestroyView() {
+        indicator = null
+        super.onDestroyView()
+    }
 
-
-    class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
-
-        private val model: ShopViewModel by activityViewModels()
-
-        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-            super.onViewCreated(view, savedInstanceState)
-
-            view.findViewById<TextView>(R.id.flow_title).text = getString(R.string.order_details)
-
-            val body = view.findViewById<LinearLayout>(R.id.flow_body)
-            body.removeAllViews()
-
-            val orderId = arguments?.getString("orderId").orEmpty()
-            view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
-
-            viewLifecycleOwner.lifecycleScope.launch {
-                try {
-                    val order = model.buyerOrders.value.firstOrNull {
-                        it.orderId == orderId
-                    } ?: kz.altyn.market.data.repository.OrderRepository()
-                        .getOrderById(orderId)
-                    ?: throw IllegalStateException(getString(R.string.order_not_found))
-
-                    body.removeAllViews()
-
-                    body.addView(label(requireContext(), getString(R.string.order_n, order.orderId)).apply {
-                        textSize = 22f
-                        setTypeface(null, android.graphics.Typeface.BOLD)
-                    })
-
-                    val status = when (order.status) {
-                        "PENDING" -> getString(R.string.status_pending)
-                        "PROCESSING" -> getString(R.string.status_processing)
-                        "SHIPPED" -> getString(R.string.status_shipped)
-                        "DELIVERED" -> getString(R.string.status_delivered)
-                        "CANCELLED" -> getString(R.string.status_cancelled)
-                        else -> order.status
-                    }
-
-                    body.addView(label(requireContext(), getString(R.string.status_label, status)))
-
-                    body.addView(label(requireContext(),
-                        getString(R.string.date_label, SimpleDateFormat("dd MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt)))
-                    ))
-
-                    body.addView(label(requireContext(), getString(R.string.order_items)))
-
-                    // Проверяем ранее оставленные отзывы.
-                    val uid = FirebaseAuth.getInstance().currentUser?.uid
-
-                    val existingReviews = if (
-                        order.status == "DELIVERED" && uid != null
-                    ) {
-                        ReviewRepository().getBuyerReviews(uid)
-                    } else {
-                        emptyList()
-                    }
-
-                    order.items.forEach { item ->
-
-                        val row = LinearLayout(requireContext()).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = android.view.Gravity.CENTER_VERTICAL
-                            setPadding(12, 12, 12, 12)
-                            background = rounded(Color.WHITE)
-                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                                bottomMargin = 8
-                            }
-                        }
-
-                        val image = ImageView(requireContext()).apply {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            layoutParams = LinearLayout.LayoutParams(dp(76), dp(82))
-                            clipToOutline = true
-                        }
-
-                        if (item.imageUrl.isNotBlank()) {
-                            ProductImageLoader.load(image, item.imageUrl)
-                        }
-
-                        row.addView(image)
-
-                        row.addView(label(
-                            requireContext(),
-                            getString(R.string.item_line, item.name, item.quantity,
-                                "%,.0f".format(Locale.US, item.price).replace(',', ' ') + " ₸")
-                        ).apply {
-                            textSize = 14f
-                            setPadding(dp(12), 0, 0, 0)
-                        })
-
-                        body.addView(row)
-
-                        // Отзывы доступны только после доставки.
-                        if (order.status == "DELIVERED") {
-
-                            val previousReview = existingReviews.firstOrNull {
-                                it.orderId == order.orderId &&
-                                        it.productId == item.productId
-                            }
-
-                            val reviewButton = Button(requireContext()).apply {
-                                text = if (previousReview != null) {
-                                    getString(R.string.review_sent, previousReview.rating)
-                                } else {
-                                    getString(R.string.leave_review)
-                                }
-
-                                isEnabled = previousReview == null
-
-                                layoutParams = LinearLayout.LayoutParams(
-                                    -1, -2
-                                ).apply {
-                                    bottomMargin = dp(12)
-                                }
-                            }
-
-                            reviewButton.setOnClickListener {
-
-                                var selectedRating = 5
-
-                                val stars = LinearLayout(requireContext()).apply {
-                                    orientation = LinearLayout.HORIZONTAL
-                                    gravity = android.view.Gravity.CENTER
-                                }
-
-                                fun updateStars(score: Int) {
-                                    for (i in 0 until stars.childCount) {
-                                        val star = stars.getChildAt(i) as TextView
-                                        star.text = if (i < score) "★" else "☆"
-                                        star.setTextColor(
-                                            if (i < score) {
-                                                Color.rgb(143, 171, 139)
-                                            } else {
-                                                Color.LTGRAY
-                                            }
-                                        )
-                                    }
-                                }
-
-                                (1..5).forEach { value ->
-                                    stars.addView(TextView(requireContext()).apply {
-                                        textSize = 34f
-                                        gravity = android.view.Gravity.CENTER
-                                        setPadding(dp(5), 0, dp(5), 0)
-
-                                        setOnClickListener {
-                                            selectedRating = value
-                                            updateStars(value)
-                                        }
-                                    })
-                                }
-
-                                updateStars(selectedRating)
-
-                                val reviewText = EditText(requireContext()).apply {
-                                    hint = getString(R.string.review_hint)
-                                    minLines = 3
-                                    maxLines = 6
-                                }
-
-                                val form = LinearLayout(requireContext()).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    setPadding(dp(20), dp(8), dp(20), 0)
-                                    addView(label(requireContext(), getString(R.string.your_rating)))
-                                    addView(stars)
-                                    addView(label(requireContext(), getString(R.string.your_review)))
-                                    addView(reviewText)
-                                }
-
-                                AlertDialog.Builder(requireContext())
-                                    .setTitle(item.name)
-                                    .setView(form)
-                                    .setNegativeButton(R.string.cancel, null)
-                                    .setPositiveButton(R.string.send, null)
-                                    .create()
-                                    .apply {
-                                        setOnShowListener {
-                                            getButton(AlertDialog.BUTTON_POSITIVE)
-                                                .setOnClickListener {
-
-                                                    val text = reviewText.text.toString().trim()
-
-                                                    if (text.isBlank()) {
-                                                        reviewText.error = getString(R.string.write_review)
-                                                        return@setOnClickListener
-                                                    }
-
-                                                    if (uid == null) {
-                                                        Toast.makeText(
-                                                            requireContext(),
-                                                            getString(R.string.sign_in_required),
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                        return@setOnClickListener
-                                                    }
-
-                                                    val sendButton =
-                                                        getButton(AlertDialog.BUTTON_POSITIVE)
-
-                                                    sendButton.isEnabled = false
-
-                                                    viewLifecycleOwner.lifecycleScope.launch {
-                                                        try {
-                                                            ReviewRepository().addReview(
-                                                                Review(
-                                                                    productId = item.productId,
-                                                                    buyerId = uid,
-                                                                    orderId = order.orderId,
-                                                                    rating = selectedRating,
-                                                                    text = text
-                                                                )
-                                                            )
-
-                                                            model.loadProducts()
-                                                            reviewButton.text =
-                                                                getString(R.string.review_sent, selectedRating)
-
-                                                            reviewButton.isEnabled = false
-
-                                                            Toast.makeText(
-                                                                requireContext(),
-                                                                getString(R.string.review_thanks),
-                                                                Toast.LENGTH_LONG
-                                                            ).show()
-
-                                                            dismiss()
-
-                                                        } catch (e: Exception) {
-                                                            sendButton.isEnabled = true
-
-                                                            Toast.makeText(
-                                                                requireContext(),
-                                                                e.localizedMessage
-                                                                    ?: getString(R.string.review_failed),
-                                                                Toast.LENGTH_LONG
-                                                            ).show()
-                                                        }
-                                                    }
-                                                }
-                                        }
-                                        show()
-                                    }
-                            }
-
-                            body.addView(reviewButton)
-                        }
-                    }
-
-                    body.addView(label(requireContext(), getString(R.string.address_label, order.address)))
-
-                    body.addView(label(
-                        requireContext(),
-                        getString(R.string.total_colon, "%,.0f".format(Locale.US, order.total).replace(',', ' ') + " ₸")
-                    ).apply {
-                        textSize = 19f
-                        setTypeface(null, android.graphics.Typeface.BOLD)
-                    })
-
-                } catch (e: Exception) {
-                    body.removeAllViews()
-                    body.addView(label(
-                        requireContext(),
-                        e.localizedMessage ?: getString(R.string.order_load_failed)
-                    ))
-                }
-            }
+    private fun render(list: LinearLayout, subtitle: TextView) {
+        if (!isAdded) return
+        list.removeAllViews()
+        val all = model.buyerOrders.value
+        val archived = setOf("DELIVERED", "CANCELLED")
+        val activeCount = all.count { it.status !in archived }
+        subtitle.text = if (all.isEmpty()) "" else getString(R.string.orders_summary, activeCount, all.size - activeCount)
+        val filtered = all.filter { if (showCompleted) it.status in archived else it.status !in archived }
+            .sortedByDescending { it.createdAt }
+        if (filtered.isEmpty()) {
+            list.addView(emptyState())
+            return
         }
-
-        private fun dp(value: Int) =
-            (value * resources.displayMetrics.density).toInt()
-
-        companion object {
-            fun newInstance(orderId: String) =
-                OrderDetailFragment().apply {
-                    arguments = Bundle().apply {
-                        putString("orderId", orderId)
-                    }
-                }
+        filtered.forEachIndexed { index, order ->
+            val card = orderCard(order)
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            // Карточки появляются лесенкой
+            card.alpha = 0f
+            card.translationY = dp(14).toFloat()
+            card.animate().alpha(1f).translationY(0f).setStartDelay(40L * index.coerceAtMost(6)).setDuration(260).start()
         }
     }
 
+    private fun orderCard(order: Order): View {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(c(R.color.altyn_card_white))
+                setStroke(dp(1), c(R.color.altyn_card_border))
+            }
+            setOnClickListener {
+                parentFragmentManager.commit {
+                    replace(R.id.fragment_container, OrderDetailFragment.newInstance(order.orderId))
+                    addToBackStack("order_detail")
+                }
+            }
+        }
+        // Номер, дата и статус
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        top.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(ctx).apply { text = getString(R.string.order_n, order.number()); font(16f, 600, R.color.altyn_graphite) })
+            addView(TextView(ctx).apply {
+                text = SimpleDateFormat("d MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt))
+                font(13f, 400, R.color.altyn_field_hint)
+                setPadding(0, dp(2), 0, 0)
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(statusChip(order.status))
+        card.addView(top)
 
+        // Мини-шкала прогресса для активных заказов
+        if (order.status !in setOf("DELIVERED", "CANCELLED")) {
+            val step = listOf("PENDING", "PROCESSING", "SHIPPED", "DELIVERED").indexOf(order.status).coerceAtLeast(0)
+            val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            (0..3).forEach { i ->
+                bar.addView(View(ctx).apply {
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(3).toFloat()
+                        setColor(c(if (i <= step) R.color.altyn_forest_green else R.color.altyn_tab_track))
+                    }
+                }, LinearLayout.LayoutParams(0, dp(5), 1f).apply { if (i > 0) marginStart = dp(4) })
+            }
+            card.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        }
+
+        // Фото товаров
+        val photos = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        order.items.take(4).forEach { item ->
+            photos.addView(ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(c(R.color.altyn_tab_track)) }
+                clipToOutline = true
+                contentDescription = item.name
+                if (item.imageUrl.isNotBlank()) ProductImageLoader.load(this, item.imageUrl)
+            }, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(8) })
+        }
+        if (order.items.size > 4) {
+            photos.addView(TextView(ctx).apply {
+                text = "+${order.items.size - 4}"
+                gravity = android.view.Gravity.CENTER
+                font(14f, 600, R.color.altyn_graphite)
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(c(R.color.altyn_tab_track)) }
+            }, LinearLayout.LayoutParams(dp(58), dp(58)))
+        }
+        card.addView(photos, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+
+        // Количество, сумма и стрелка
+        val count = order.items.sumOf { it.quantity }
+        val bottom = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        bottom.addView(TextView(ctx).apply {
+            text = resources.getQuantityString(R.plurals.products, count, count)
+            font(14f, 400, R.color.altyn_field_hint)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        bottom.addView(TextView(ctx).apply {
+            text = "%,.0f".format(Locale.US, order.total).replace(',', ' ') + " ₸"
+            font(17f, 600, R.color.altyn_graphite)
+        })
+        bottom.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_line_chevron_right)
+            setColorFilter(c(R.color.altyn_field_hint))
+        }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(6) })
+        card.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        return card
+    }
+
+    /** Цветная плашка статуса: мягкий оттенок фона и насыщенный текст. */
+    private fun statusChip(status: String): View {
+        val (labelRes, tone) = when (status) {
+            "PENDING" -> R.string.status_pending to c(R.color.altyn_gold)
+            "PROCESSING" -> R.string.status_processing to c(R.color.altyn_sage_green)
+            "SHIPPED" -> R.string.status_shipped to 0xFF2E4A7D.toInt()
+            "DELIVERED" -> R.string.status_delivered to c(R.color.altyn_forest_green)
+            "CANCELLED" -> R.string.status_cancelled to c(R.color.altyn_warning)
+            else -> R.string.status_pending to c(R.color.altyn_graphite)
+        }
+        return TextView(requireContext()).apply {
+            text = getString(labelRes)
+            font(12f, 600, R.color.altyn_graphite)
+            // В тёмной теме текст осветляем, в светлой — слегка затемняем, чтобы плашка читалась.
+            val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            setTextColor(androidx.core.graphics.ColorUtils.blendARGB(tone, if (night) Color.WHITE else Color.BLACK, if (night) 0.45f else 0.15f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(androidx.core.graphics.ColorUtils.blendARGB(c(R.color.altyn_card_white), tone, 0.16f))
+            }
+            setPadding(dp(11), dp(6), dp(11), dp(6))
+        }
+    }
+
+    /** Пусто: прыгающий кролик и подсказка. Анимация останавливается, когда экран закрыт. */
+    private fun emptyState(): View {
+        val ctx = requireContext()
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(20), dp(48), dp(20), dp(28))
+        }
+        val rabbit = TextView(ctx).apply {
+            text = "🐰"
+            textSize = 72f
+            gravity = android.view.Gravity.CENTER
+            contentDescription = getString(R.string.bunny_cd)
+        }
+        box.addView(rabbit, LinearLayout.LayoutParams(-1, dp(110)))
+        val density = resources.displayMetrics.density
+        val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 950
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            addUpdateListener { animation ->
+                val phase = animation.animatedValue as Float
+                rabbit.translationY = -8 * density * phase
+                rabbit.rotation = -2f * phase
+            }
+        }
+        rabbit.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { if (!animator.isStarted) animator.start() }
+            override fun onViewDetachedFromWindow(v: View) { animator.cancel() }
+        })
+        box.addView(TextView(ctx).apply {
+            text = getString(if (showCompleted) R.string.no_completed_orders else R.string.no_active_orders)
+            gravity = android.view.Gravity.CENTER
+            font(19f, 600, R.color.altyn_graphite)
+            setPadding(dp(8), dp(18), dp(8), dp(6))
+        })
+        box.addView(TextView(ctx).apply {
+            text = getString(if (showCompleted) R.string.completed_hint else R.string.active_hint)
+            gravity = android.view.Gravity.CENTER
+            font(14f, 400, R.color.altyn_field_hint)
+        })
+        return box
+    }
+
+    private fun c(id: Int) = androidx.core.content.ContextCompat.getColor(requireContext(), id)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun TextView.font(size: Float, weight: Int, colorRes: Int) {
+        textSize = size
+        typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter)
+        setFontVariationSettings("'wght' $weight")
+        setTextColor(c(colorRes))
+    }
+}
+
+/**
+ * Детали заказа в стиле Altyn: круглая «Назад», номер и дата, шкала статуса,
+ * карточки товаров (нажатие открывает товар), доставка и оплата, итог и отмена.
+ */
+class OrderDetailFragment : Fragment(R.layout.fragment_shopping_flow) {
+    private val model: ShopViewModel by activityViewModels()
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val ctx = requireContext()
+        view.setBackgroundColor(c(R.color.altyn_warm_white))
+        view.setPadding(dp(16), dp(14), dp(16), 0)
+        view.findViewById<TextView>(R.id.flow_title).visibility = View.GONE
+        view.findViewById<TextView>(R.id.flow_back).visibility = View.GONE
+        view.findViewById<Button>(R.id.flow_action).visibility = View.GONE
+        val body = view.findViewById<LinearLayout>(R.id.flow_body)
+        body.removeAllViews()
+        body.setPadding(0, 0, 0, dp(24))
+
+        val orderId = arguments?.getString("orderId").orEmpty()
+        body.addView(header(getString(R.string.order_details), null))
+        body.addView(TextView(ctx).apply {
+            text = getString(R.string.orders_loading_dots)
+            font(15f, 400, R.color.altyn_field_hint)
+            setPadding(0, dp(24), 0, 0)
+        })
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val order = model.buyerOrders.value.firstOrNull { it.orderId == orderId }
+                    ?: kz.altyn.market.data.repository.OrderRepository().getOrderById(orderId)
+                    ?: throw IllegalStateException(getString(R.string.order_not_found))
+                val uid = FirebaseAuth.getInstance().currentUser?.uid
+                val existingReviews = if (order.status == "DELIVERED" && uid != null) {
+                    runCatching { ReviewRepository().getBuyerReviews(uid) }.getOrDefault(emptyList())
+                } else emptyList()
+                render(body, order, existingReviews, uid)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                body.removeAllViews()
+                body.addView(header(getString(R.string.order_details), null))
+                body.addView(TextView(ctx).apply {
+                    text = ctx.friendlyError(e.localizedMessage, R.string.order_load_failed)
+                    font(15f, 400, R.color.altyn_field_hint)
+                    setPadding(0, dp(24), 0, 0)
+                })
+            }
+        }
+    }
+
+    private fun render(body: LinearLayout, order: Order, reviews: List<Review>, uid: String?) {
+        val ctx = requireContext()
+        body.removeAllViews()
+        val date = SimpleDateFormat("d MMMM yyyy · HH:mm", resources.configuration.locales[0]).format(Date(order.createdAt))
+        body.addView(header(getString(R.string.order_n, order.number()), date))
+
+        // ---------- Статус ----------
+        body.addView(card().apply {
+            addView(TextView(ctx).apply { text = getString(R.string.order_status_title); font(17f, 600, R.color.altyn_graphite) })
+            if (order.status == "CANCELLED") {
+                addView(statusChip(getString(R.string.status_cancelled), cancelled = true), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+                addView(TextView(ctx).apply {
+                    text = getString(R.string.order_cancelled_note)
+                    font(14f, 400, R.color.altyn_field_hint)
+                    setPadding(0, dp(8), 0, 0)
+                })
+            } else {
+                addView(timeline(order.status), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+            }
+        }, cardParams())
+
+        // ---------- Товары ----------
+        body.addView(sectionTitle(getString(R.string.order_items)))
+        order.items.forEach { item ->
+            val onSale = model.products.firstOrNull { it.firestoreId == item.productId }
+            val itemCard = card()
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            val photo = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(c(R.color.altyn_tab_track)) }
+                clipToOutline = true
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            if (item.imageUrl.isNotBlank()) ProductImageLoader.load(photo, item.imageUrl)
+            row.addView(photo, LinearLayout.LayoutParams(dp(76), dp(76)))
+            row.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), 0, dp(8), 0)
+                addView(TextView(ctx).apply { text = item.name; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; font(15f, 500, R.color.altyn_graphite) })
+                addView(TextView(ctx).apply { text = getString(R.string.qty_price, item.quantity, money(item.price)); font(14f, 400, R.color.altyn_field_hint); setPadding(0, dp(4), 0, 0) })
+                addView(TextView(ctx).apply { text = money(item.price * item.quantity); font(15f, 600, R.color.altyn_graphite); setPadding(0, dp(4), 0, 0) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (onSale != null) {
+                row.addView(ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_line_chevron_right)
+                    setColorFilter(c(R.color.altyn_field_hint))
+                }, LinearLayout.LayoutParams(dp(20), dp(20)))
+                row.setOnClickListener { (activity as? MainActivity)?.openProduct(onSale.id) }
+            } else {
+                row.setOnClickListener { Toast.makeText(ctx, R.string.not_on_sale, Toast.LENGTH_SHORT).show() }
+            }
+            itemCard.addView(row)
+
+            // Отзыв — только после доставки
+            if (order.status == "DELIVERED") {
+                val previous = reviews.firstOrNull { it.orderId == order.orderId && it.productId == item.productId }
+                val reviewButton = pill(
+                    if (previous != null) getString(R.string.review_sent, previous.rating) else "★  " + getString(R.string.leave_review),
+                    filled = false
+                ).apply { isEnabled = previous == null; alpha = if (previous == null) 1f else 0.6f }
+                reviewButton.setOnClickListener { showReviewDialog(order, item.productId, item.name, uid, reviewButton) }
+                itemCard.addView(reviewButton, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(14) })
+            }
+            body.addView(itemCard, cardParams())
+        }
+
+        // ---------- Доставка и оплата ----------
+        body.addView(sectionTitle(getString(R.string.delivery_payment_title)))
+        body.addView(card().apply {
+            addView(infoRow(R.drawable.ic_line_pin, order.address))
+            if (order.deliveryMethod.isNotBlank()) {
+                val method = getString(if (order.deliveryMethod == "COURIER") R.string.courier else R.string.pickup)
+                val fee = if (order.deliveryFee > 0) money(order.deliveryFee) else getString(R.string.free)
+                addView(infoRow(if (order.deliveryMethod == "COURIER") R.drawable.ic_line_package else R.drawable.ic_line_store, "$method · $fee"))
+            }
+            if (order.paymentMethod.isNotBlank()) {
+                addView(infoRow(R.drawable.ic_nav_bag,
+                    getString(if (order.paymentMethod == "CARD") R.string.pay_card else R.string.pay_on_delivery)))
+            }
+        }, cardParams())
+
+        // ---------- Итог ----------
+        val itemsTotal = if (order.itemsTotal > 0) order.itemsTotal else order.items.sumOf { it.price * it.quantity }
+        body.addView(card().apply {
+            addView(totalLine(getString(R.string.goods), money(itemsTotal), bold = false))
+            addView(totalLine(getString(R.string.delivery), if (order.deliveryFee > 0) money(order.deliveryFee) else getString(R.string.free), bold = false))
+            addView(View(ctx).apply { setBackgroundColor(c(R.color.altyn_card_border)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(4) })
+            addView(totalLine(getString(R.string.total), money(order.total), bold = true))
+        }, cardParams())
+
+        // ---------- Отмена (пока продавец не взял заказ в работу) ----------
+        if (order.status == "PENDING") {
+            val cancel = pill(getString(R.string.cancel_order), filled = false, warning = true)
+            cancel.setOnClickListener {
+                AlertDialog.Builder(ctx)
+                    .setTitle(R.string.cancel_order_q)
+                    .setMessage(R.string.cancel_order_text)
+                    .setNegativeButton(R.string.keep_order, null)
+                    .setPositiveButton(R.string.cancel_order) { _, _ ->
+                        cancel.isEnabled = false
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                model.cancelOrder(order.orderId)
+                                Toast.makeText(requireContext(), R.string.order_cancelled, Toast.LENGTH_SHORT).show()
+                                parentFragmentManager.popBackStack()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                cancel.isEnabled = true
+                                Toast.makeText(requireContext(), R.string.cancel_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    .show()
+            }
+            body.addView(cancel, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
+        }
+    }
+
+    // ---------- Элементы страницы ----------
+
+    private fun header(title: String, subtitle: String?): View {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        row.addView(FrameLayout(ctx).apply {
+            setBackgroundResource(R.drawable.bg_home_circle)
+            contentDescription = getString(R.string.back)
+            addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_line_chevron_left); setColorFilter(c(R.color.altyn_graphite)) },
+                FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
+            setOnClickListener { parentFragmentManager.popBackStack() }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        row.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+            addView(TextView(ctx).apply { text = title; font(21f, 600, R.color.altyn_graphite) })
+            if (subtitle != null) addView(TextView(ctx).apply { text = subtitle; font(14f, 400, R.color.altyn_field_hint) })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        return row
+    }
+
+    /** Шкала: Принят → Собирается → В пути → Доставлен. Пройденные — зелёные, текущий — с золотым ободком. */
+    private fun timeline(status: String): View {
+        val ctx = requireContext()
+        val steps = listOf("PENDING" to R.string.status_pending, "PROCESSING" to R.string.status_processing,
+            "SHIPPED" to R.string.status_shipped, "DELIVERED" to R.string.status_delivered)
+        val current = steps.indexOfFirst { it.first == status }.coerceAtLeast(0)
+        val wrap = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val track = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        steps.indices.forEach { i ->
+            if (i > 0) track.addView(View(ctx).apply {
+                setBackgroundColor(c(if (i <= current) R.color.altyn_forest_green else R.color.altyn_card_border))
+            }, LinearLayout.LayoutParams(0, dp(3), 1f))
+            track.addView(FrameLayout(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c(if (i <= current) R.color.altyn_forest_green else R.color.altyn_card_border))
+                    if (i == current) setStroke(dp(3), c(R.color.altyn_gold))
+                }
+                if (i < current || (i == current && status == "DELIVERED")) addView(TextView(ctx).apply {
+                    text = "✓"; gravity = android.view.Gravity.CENTER; textSize = 11f; setTextColor(c(R.color.altyn_on_forest))
+                }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(if (i == current) 22 else 18), dp(if (i == current) 22 else 18)))
+        }
+        wrap.addView(track)
+        val labels = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        steps.forEachIndexed { i, (_, res) ->
+            labels.addView(TextView(ctx).apply {
+                text = getString(res)
+                gravity = when (i) { 0 -> android.view.Gravity.START; steps.lastIndex -> android.view.Gravity.END; else -> android.view.Gravity.CENTER }
+                font(12f, if (i == current) 600 else 400, if (i <= current) R.color.altyn_graphite else R.color.altyn_field_hint)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        wrap.addView(labels)
+        return wrap
+    }
+
+    private fun statusChip(text: String, cancelled: Boolean) = TextView(requireContext()).apply {
+        this.text = text
+        font(13f, 600, if (cancelled) R.color.altyn_warning else R.color.altyn_forest_green)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(c(R.color.altyn_tab_track))
+        }
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+    }
+
+    private fun infoRow(icon: Int, text: String) = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        setPadding(0, dp(6), 0, dp(6))
+        addView(ImageView(context).apply { setImageResource(icon); setColorFilter(c(R.color.altyn_forest_green)) }, LinearLayout.LayoutParams(dp(22), dp(22)))
+        addView(TextView(context).apply { this.text = text; font(15f, 400, R.color.altyn_graphite); setPadding(dp(12), 0, 0, 0) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+    }
+
+    private fun totalLine(label: String, value: String, bold: Boolean) = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(if (bold) 8 else 4), 0, 0)
+        addView(TextView(context).apply { text = label; font(if (bold) 18f else 15f, if (bold) 600 else 400, if (bold) R.color.altyn_graphite else R.color.altyn_field_hint) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(context).apply { text = value; font(if (bold) 18f else 15f, if (bold) 600 else 500, R.color.altyn_graphite) })
+    }
+
+    private fun sectionTitle(text: String) = TextView(requireContext()).apply {
+        this.text = text
+        font(18f, 600, R.color.altyn_graphite)
+        setPadding(dp(4), dp(22), 0, dp(10))
+    }
+
+    private fun card() = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat()
+            setColor(c(R.color.altyn_card_white))
+            setStroke(dp(1), c(R.color.altyn_card_border))
+        }
+    }
+
+    private fun cardParams() = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+
+    private fun pill(text: String, filled: Boolean, warning: Boolean = false) = TextView(requireContext()).apply {
+        this.text = text
+        gravity = android.view.Gravity.CENTER
+        val tone = if (warning) R.color.altyn_warning else R.color.altyn_forest_green
+        font(15f, 600, if (filled) R.color.altyn_on_forest else tone)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(26).toFloat()
+            if (filled) setColor(c(tone)) else setStroke(dp(1), c(tone))
+        }
+    }
+
+    /** Отзыв: звёзды 1–5 и текст; после отправки обновляем каталог (рейтинг) и кнопку. */
+    private fun showReviewDialog(order: Order, productId: String, name: String, uid: String?, button: TextView) {
+        val ctx = requireContext()
+        var selectedRating = 5
+        val stars = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
+        fun updateStars(score: Int) {
+            for (i in 0 until stars.childCount) {
+                (stars.getChildAt(i) as TextView).apply {
+                    text = if (i < score) "★" else "☆"
+                    setTextColor(if (i < score) c(R.color.altyn_gold) else Color.LTGRAY)
+                }
+            }
+        }
+        (1..5).forEach { value ->
+            stars.addView(TextView(ctx).apply {
+                textSize = 34f
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(5), 0, dp(5), 0)
+                setOnClickListener { selectedRating = value; updateStars(value) }
+            })
+        }
+        updateStars(selectedRating)
+        val reviewText = EditText(ctx).apply { hint = getString(R.string.review_hint); minLines = 3; maxLines = 6 }
+        val form = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(label(ctx, getString(R.string.your_rating)))
+            addView(stars)
+            addView(label(ctx, getString(R.string.your_review)))
+            addView(reviewText)
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle(name)
+            .setView(form)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.send, null)
+            .create()
+            .apply {
+                setOnShowListener {
+                    getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val text = reviewText.text.toString().trim()
+                        if (text.isBlank()) { reviewText.error = getString(R.string.write_review); return@setOnClickListener }
+                        if (uid == null) { Toast.makeText(ctx, R.string.sign_in_required, Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                        val send = getButton(AlertDialog.BUTTON_POSITIVE)
+                        send.isEnabled = false
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                ReviewRepository().addReview(Review(productId = productId, buyerId = uid, orderId = order.orderId, rating = selectedRating, text = text))
+                                model.loadProducts()
+                                button.text = getString(R.string.review_sent, selectedRating)
+                                button.isEnabled = false
+                                button.alpha = 0.6f
+                                Toast.makeText(requireContext(), R.string.review_thanks, Toast.LENGTH_LONG).show()
+                                dismiss()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                send.isEnabled = true
+                                Toast.makeText(requireContext(), requireContext().friendlyError(e.localizedMessage, R.string.review_failed), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+                show()
+            }
+    }
+
+    private fun money(value: Double) = "%,.0f".format(Locale.US, value).replace(',', ' ') + " ₸"
+    private fun c(id: Int) = androidx.core.content.ContextCompat.getColor(requireContext(), id)
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun TextView.font(size: Float, weight: Int, colorRes: Int) {
+        textSize = size
+        typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter)
+        setFontVariationSettings("'wght' $weight")
+        setTextColor(c(colorRes))
+    }
 
     companion object {
         fun newInstance(orderId: String) = OrderDetailFragment().apply {
@@ -891,6 +1099,11 @@ class AboutFragment : Fragment(R.layout.fragment_shopping_flow) {
     }
 }
 
-private fun label(context: android.content.Context, value: String) = TextView(context).apply { text = value; textSize = 17f; setTextColor(0xFF263D30.toInt()); setPadding(0,12,0,12) }
+private fun label(context: android.content.Context, value: String) = TextView(context).apply {
+    text = value; textSize = 17f; setPadding(0, 12, 0, 12)
+    // Цвет и шрифт из темы — читается и в тёмной теме
+    setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.altyn_graphite))
+    typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter)
+}
 private fun rounded(color:Int)=GradientDrawable().apply { cornerRadius=20f; setColor(color) }
 private fun Fragment.flowDp(value:Int)=(value*resources.displayMetrics.density).toInt()

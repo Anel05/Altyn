@@ -46,7 +46,7 @@
             android:layout_width="112dp"
             android:layout_height="112dp"
             android:layout_marginTop="16dp"
-            android:background="@color/altyn_card_border"
+            android:background="@drawable/bg_logo_circle"
             android:contentDescription="@string/seller_store_logo"
             android:scaleType="centerCrop" />
 

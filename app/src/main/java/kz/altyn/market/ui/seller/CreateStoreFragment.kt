@@ -1,6 +1,7 @@
 package kz.altyn.market.ui.seller
 
 import android.os.Bundle
+import kz.altyn.market.ui.friendlyError
 import android.view.View
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -87,7 +88,7 @@ class CreateStoreFragment : Fragment(R.layout.fragment_create_store) {
                     if (!state.error.isNullOrBlank()) {
                         Toast.makeText(
                             requireContext(),
-                            state.error,
+                            requireContext().friendlyError(state.error),
                             Toast.LENGTH_LONG
                         ).show()
                     }

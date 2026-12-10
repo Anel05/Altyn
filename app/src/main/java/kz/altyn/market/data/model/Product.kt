@@ -17,6 +17,8 @@ data class Product(
     val reviewCount: Int = 0,
     val orderCount: Int = 0,
     val createdAt: Long = 0L,
+    // Характеристики, которые заполняет продавец: [{ "name": "Материал", "value": "Хлопок" }, …] (до 12).
+    val specs: List<Map<String, String>> = emptyList(),
 
     @get:PropertyName("isActive")
     @set:PropertyName("isActive")

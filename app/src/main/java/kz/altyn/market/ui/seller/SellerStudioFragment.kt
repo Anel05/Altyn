@@ -1,6 +1,7 @@
 package kz.altyn.market.ui.seller
 
 import android.graphics.Color
+import kz.altyn.market.ui.friendlyError
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -31,10 +32,14 @@ import kz.altyn.market.data.model.Product
 import kz.altyn.market.data.model.Order
 import kz.altyn.market.data.remote.CloudinaryUploader
 import kz.altyn.market.ui.ProductImageLoader
+import kz.altyn.market.ui.number
 import kz.altyn.market.viewmodel.ProductViewModel
 import kz.altyn.market.viewmodel.StoreViewModel
 import kz.altyn.market.viewmodel.ShopViewModel
 import kz.altyn.market.viewmodel.OrderViewModel
+
+/** Фильтр «Архив»: доставленные и отменённые заказы (в базе отдельного статуса нет). */
+private const val ARCHIVE = "ARCHIVE"
 
 class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
@@ -51,6 +56,12 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
     private var ordersFilterContainer: LinearLayout? = null
     private var selectedOrderStatus: String = "ALL"
     private var onEditPhotosSelected: ((List<Uri>) -> Unit)? = null
+    // Истории бренда: выбор фото или видео с телефона
+    private var storiesSection: SellerStoriesSection? = null
+    private val storyPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { storiesSection?.upload(it) }
+    }
+
     private val editProductPhotosPicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         onEditPhotosSelected?.invoke(uris)
     }
@@ -68,6 +79,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
         val storeLogo =
             view.findViewById<ImageView>(R.id.seller_store_logo)
+        storeLogo.clipToOutline = true // круглый логотип (подложка bg_logo_circle)
 
         val editStoreButton =
             view.findViewById<MaterialButton>(R.id.seller_edit_store)
@@ -106,6 +118,21 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                 .commit()
         }
 
+        // Раздел «Истории бренда» — сразу под кнопкой редактирования магазина
+        storiesSection = SellerStoriesSection(
+            fragment = this,
+            onPick = { storyPicker.launch(arrayOf("image/*", "video/*")) },
+            onChanged = {
+                storeViewModel.loadStore(user.uid)
+                shopViewModel.loadProducts() // чтобы истории сразу появились у покупателей
+            }
+        ).also { section ->
+            (editStoreButton.parent as? android.widget.LinearLayout)?.let { parent ->
+                parent.addView(section.view, parent.indexOfChild(editStoreButton) + 1)
+            }
+            section.render(emptyList())
+        }
+
         // Открытие редактирования профиля магазина
         editStoreButton.setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -129,6 +156,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                     }
 
                     state.store?.let { store ->
+                        storiesSection?.render(store.stories)
                         storeName.text = store.name
 
                         storeDescription.text =
@@ -164,7 +192,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                         }
 
                         !state.error.isNullOrBlank() -> {
-                            productsStatus?.text = state.error
+                            productsStatus?.text = requireContext().friendlyError(state.error)
                             showMessage(state.error)
                         }
 
@@ -200,7 +228,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                         }
 
                         !state.error.isNullOrBlank() -> {
-                            ordersStatus?.text = state.error
+                            ordersStatus?.text = requireContext().friendlyError(state.error)
                         }
 
                         else -> {
@@ -253,9 +281,13 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
         ordersFilterContainer = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4), 0, dp(10))
+            setPadding(0, dp(4), dp(8), dp(10))
         }
-        section.addView(ordersFilterContainer)
+        // Фильтры листаются вбок, поэтому последние вкладки больше не обрезаются.
+        section.addView(android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(ordersFilterContainer)
+        })
         renderOrderFilters()
 
         ordersContainer = LinearLayout(context).apply {
@@ -275,20 +307,20 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
 
         container.removeAllViews()
 
+        // «Активные» — всё, что ещё в работе; доставленные и отменённые уходят в «Архив».
         val filters = listOf(
-            "ALL" to getString(R.string.seller_filter_all),
+            "ALL" to getString(R.string.seller_filter_active),
             "PENDING" to getString(R.string.seller_filter_new),
             "PROCESSING" to getString(R.string.seller_filter_processing),
             "SHIPPED" to getString(R.string.seller_filter_shipped),
-            "DELIVERED" to getString(R.string.seller_filter_delivered),
-            "CANCELLED" to getString(R.string.seller_filter_cancelled)
+            ARCHIVE to getString(R.string.seller_filter_archive)
         )
 
         filters.forEach { (status, title) ->
             val button = MaterialButton(requireContext()).apply {
                 text = title
                 isAllCaps = false
-                textSize = 11f
+                textSize = 13f
                 minHeight = dp(36)
                 minimumHeight = dp(36)
                 insetTop = 0
@@ -329,15 +361,16 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         container.removeAllViews()
         renderOrderFilters()
 
-        val filteredOrders = if (selectedOrderStatus == "ALL") {
-            orders
-        } else {
-            orders.filter { it.status == selectedOrderStatus }
+        val archived = setOf("DELIVERED", "CANCELLED")
+        val filteredOrders = when (selectedOrderStatus) {
+            "ALL" -> orders.filter { it.status !in archived }
+            ARCHIVE -> orders.filter { it.status in archived }
+            else -> orders.filter { it.status == selectedOrderStatus }
         }.sortedByDescending { it.createdAt }
 
         ordersStatus?.text = when {
             orders.isEmpty() -> getString(R.string.seller_no_orders)
-            selectedOrderStatus != "ALL" ->
+            selectedOrderStatus != "ALL" || filteredOrders.size != orders.size ->
                 getString(R.string.seller_orders_filtered, filteredOrders.size, orders.size)
             else -> getString(R.string.seller_orders_total, orders.size)
         }
@@ -389,7 +422,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         content.addView(TextView(context).apply {
-            text = getString(R.string.seller_order_title, order.orderId.take(10))
+            text = getString(R.string.seller_order_title, order.number())
             textSize = 16f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(themeColor(R.color.altyn_graphite))
@@ -503,7 +536,7 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         }
 
         val details = buildString {
-            appendLine(getString(R.string.seller_detail_number, order.orderId))
+            appendLine(getString(R.string.seller_detail_number, order.number()))
             appendLine(getString(R.string.seller_detail_status, statusLabel))
             appendLine()
             appendLine(getString(R.string.seller_detail_items))
@@ -907,10 +940,19 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         form.addView(stockInput)
         form.addView(categoryInput)
         form.addView(photosButton)
+        form.addView(TextView(context).apply {
+            text = getString(R.string.specs)
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(themeColor(R.color.altyn_graphite))
+            setPadding(dp(4), dp(18), 0, dp(6))
+        })
+        val specsEditor = SpecsEditor(context).apply { setSpecs(product.specs) }
+        form.addView(specsEditor)
 
         val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.seller_edit_product)
-            .setView(form)
+            .setView(android.widget.ScrollView(context).apply { addView(form) })
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.save, null)
             .create()
@@ -954,7 +996,8 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
                                     price = price,
                                     stock = stock,
                                     categoryId = category,
-                                    images = images
+                                    images = images,
+                                    specs = specsEditor.specs()
                                 ))
                                 onEditPhotosSelected = null
                                 dialog.dismiss()
@@ -969,7 +1012,9 @@ class SellerStudioFragment : Fragment(R.layout.fragment_seller_studio) {
         dialog.show()
     }
 
-    private fun showMessage(message: String) {
+    private fun showMessage(raw: String) {
+        // Ошибки из базы приходят по-английски — показываем понятный текст на языке интерфейса.
+        val message = requireContext().friendlyError(raw)
         Toast.makeText(
             requireContext(),
             message,

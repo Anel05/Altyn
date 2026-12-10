@@ -87,7 +87,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         // ---------- Сохранённое и Подписки ----------
         view.findViewById<View>(R.id.profile_saved).setOnClickListener { host.openFavorites() }
         view.findViewById<View>(R.id.profile_following).setOnClickListener {
-            Toast.makeText(requireContext(), R.string.following_soon_toast, Toast.LENGTH_SHORT).show()
+            // Открываем главную сразу на вкладке «Подписки».
+            HomeFragment.openFollowingNext()
+            host.navigateToTab(R.id.nav_home)
         }
 
         // ---------- Seller Studio ----------
@@ -118,7 +120,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                         }
                     }
                     if (!state.error.isNullOrBlank()) {
-                        Toast.makeText(requireContext(), state.error, Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), requireContext().friendlyError(state.error), Toast.LENGTH_LONG).show()
                         storeViewModel.resetState()
                     }
                 }
@@ -136,6 +138,11 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                shopViewModel.followedStoreIds.collect { renderSaved(view, shopViewModel.products) }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
             runCatching { shopViewModel.loadBuyerOrders() }
             if (viewLifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
                 renderOrders(view, shopViewModel.products)
@@ -147,11 +154,11 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         view.findViewById<View>(R.id.profile_address).setOnClickListener {
             val input = EditText(requireContext()).apply {
                 hint = getString(R.string.address_hint)
-                setText(prefs.getString("address", ""))
+                setText(prefs.getString(userKey(KEY_ADDRESS), ""))
             }
             AlertDialog.Builder(requireContext()).setTitle(R.string.delivery_address).setView(input)
                 .setPositiveButton(R.string.save) { _, _ ->
-                    prefs.edit().putString("address", input.text.toString().trim()).apply()
+                    prefs.edit().putString(userKey(KEY_ADDRESS), input.text.toString().trim()).apply()
                     Toast.makeText(context, R.string.address_saved, Toast.LENGTH_SHORT).show()
                 }
                 .setNegativeButton(R.string.close, null)
@@ -186,8 +193,25 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                 .show()
         }
 
+        // ---------- Тема ----------
+        val themeNames = arrayOf<CharSequence>(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
+        val themeIndex = ThemePrefs.modes.indexOf(ThemePrefs.saved(requireContext())).coerceAtLeast(0)
+        view.findViewById<TextView>(R.id.profile_theme_value).text = themeNames[themeIndex]
+        view.findViewById<View>(R.id.profile_theme).setOnClickListener {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.theme)
+                .setSingleChoiceItems(themeNames, themeIndex) { dialog, which ->
+                    dialog.dismiss()
+                    // Приложение плавно перекрасится само (AppCompat пересоздаёт экран).
+                    if (which != themeIndex) ThemePrefs.set(requireContext(), ThemePrefs.modes[which])
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
         view.findViewById<View>(R.id.profile_logout).setOnClickListener {
             FirebaseAuth.getInstance().signOut()
+            shopViewModel.switchUser() // гость: своя (пустая) корзина, избранное, подписки
             Toast.makeText(requireContext(), R.string.signed_out, Toast.LENGTH_SHORT).show()
             host.navigateToTab(R.id.nav_home)
         }
@@ -213,10 +237,14 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         root.findViewById<TextView>(R.id.profile_saved_count).text =
             if (saved.isEmpty()) getString(R.string.empty_yet) else resources.getQuantityString(R.plurals.products, saved.size, saved.size)
 
-        // На карточке «Подписки» пока показываем логотипы брендов из сохранённого — до появления подписок.
+        // Карточка «Подписки»: логотипы брендов, на которые подписан покупатель, и их число.
+        val followed = shopViewModel.followedStoreIds.value
+        root.findViewById<TextView>(R.id.profile_following_hint).text =
+            if (followed.isEmpty()) getString(R.string.empty_yet)
+            else resources.getQuantityString(R.plurals.brands, followed.size, followed.size)
         val logos = root.findViewById<FrameLayout>(R.id.profile_following_logos)
         logos.removeAllViews()
-        val brands = saved.filter { it.storeId.isNotBlank() }.distinctBy { it.storeId }.take(2)
+        val brands = products.filter { it.storeId in followed }.distinctBy { it.storeId }.take(2)
         if (brands.isEmpty()) {
             logos.addView(softCircle(R.drawable.ic_line_store), FrameLayout.LayoutParams(dp(56), dp(56)))
         } else {
@@ -266,7 +294,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private fun orderRow(order: Order, storeProduct: ShopProduct?): View {
         val context = requireContext()
-        val brand = storeProduct?.seller ?: getString(R.string.order_n, order.orderId.take(6))
+        val brand = storeProduct?.seller ?: getString(R.string.order_n, order.number())
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

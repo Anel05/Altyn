@@ -36,7 +36,7 @@
             android:layout_height="140dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="24dp"
-            android:background="@color/altyn_card_border"
+            android:background="@drawable/bg_logo_circle"
             android:contentDescription="@string/seller_store_logo"
             android:scaleType="centerCrop" />
 
@@ -121,61 +121,72 @@
             android:textColor="@color/altyn_forest_green"
             app:cornerRadius="12dp" />
 
-        <LinearLayout
+        <!-- Фирменный цвет: палитра + поле HEX (заполняется само при выборе цвета) -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginTop="28dp"
+            android:text="@string/seller_accent_title"
+            android:textColor="@color/altyn_graphite"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/edit_store_accent_color_layout"
-                android:layout_width="0dp"
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/edit_store_palette"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:layout_weight="1"
-                android:hint="@string/seller_accent_color"
-                app:boxBackgroundMode="outline"
-                app:boxCornerRadiusBottomEnd="12dp"
-                app:boxCornerRadiusBottomStart="12dp"
-                app:boxCornerRadiusTopEnd="12dp"
-                app:boxCornerRadiusTopStart="12dp"
-                app:helperText="@string/seller_accent_helper">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_store_accent_color"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textCapCharacters|textNoSuggestions"
-                    android:maxLength="7" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <View
-                android:id="@+id/edit_store_accent_swatch"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="12dp"
-                android:background="@color/altyn_card_border" />
-        </LinearLayout>
+                android:orientation="horizontal"
+                android:paddingVertical="4dp" />
+        </HorizontalScrollView>
 
         <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/edit_store_country_layout"
+            android:id="@+id/edit_store_accent_color_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:hint="@string/seller_country"
+            android:layout_marginTop="14dp"
+            android:hint="@string/seller_accent_color"
             app:boxBackgroundMode="outline"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
             app:boxCornerRadiusTopEnd="12dp"
             app:boxCornerRadiusTopStart="12dp"
-            app:helperText="@string/seller_country_helper">
+            app:helperText="@string/seller_accent_helper">
 
             <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/edit_store_country"
+                android:id="@+id/edit_store_accent_color"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="2" />
+                android:maxLength="7" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Страна: выпадающий список с поиском (пишем название — список фильтруется) -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/edit_store_country_layout"
+            style="@style/Widget.Altyn.TextInputLayout.Dropdown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:hint="@string/seller_country_label"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp"
+            app:helperText="@string/seller_country_pick_helper">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/edit_store_country"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:completionThreshold="1"
+                android:inputType="textCapWords|textNoSuggestions" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.button.MaterialButton

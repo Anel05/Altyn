@@ -151,6 +151,8 @@ class ProductRepository(
             "createdAt" to newProduct.createdAt,
             "isActive" to newProduct.isActive
         )
+        // Характеристики пишем, только если продавец их заполнил (поле необязательное).
+        if (newProduct.specs.isNotEmpty()) serializedData["specs"] = newProduct.specs
 
         Log.d("ProductDebug", "Serialized keys: ${serializedData.keys}")
         Log.d("ProductDebug", "Serialized data: $serializedData")
@@ -237,16 +239,18 @@ class ProductRepository(
 
         productsCollection.document(product.productId)
             .update(
-                mapOf(
-                    "name" to product.name,
-                    "description" to product.description,
-                    "price" to product.price,
-                    "oldPrice" to product.oldPrice,
-                    "stock" to product.stock,
-                    "categoryId" to product.categoryId,
-                    "images" to product.images,
-                    "isActive" to product.isActive
-                )
+                buildMap<String, Any?> {
+                    put("name", product.name)
+                    put("description", product.description)
+                    put("price", product.price)
+                    put("oldPrice", product.oldPrice)
+                    put("stock", product.stock)
+                    put("categoryId", product.categoryId)
+                    put("images", product.images)
+                    put("isActive", product.isActive)
+                    // Характеристики трогаем, только если они есть сейчас или были раньше.
+                    if (product.specs.isNotEmpty() || existingProduct.specs.isNotEmpty()) put("specs", product.specs)
+                }
             )
             .awaitHandled("updating product")
     }

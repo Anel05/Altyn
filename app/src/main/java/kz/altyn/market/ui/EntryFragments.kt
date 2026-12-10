@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kz.altyn.market.MainActivity
 import kz.altyn.market.R
 import kz.altyn.market.viewmodel.AuthViewModel
+import kz.altyn.market.viewmodel.ShopViewModel
 
 class SplashFragment : Fragment(R.layout.fragment_splash)
 
@@ -47,6 +49,7 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
     private var mode: String = MODE_LOGIN
 
     private val authViewModel: AuthViewModel by viewModels()
+    private val shopModel: ShopViewModel by activityViewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -196,12 +199,14 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                     }
 
                     if (!state.error.isNullOrBlank()) {
-                        message.text = state.error
+                        message.text = requireContext().friendlyError(state.error)
                     } else if (!state.message.isNullOrBlank()) {
                         message.text = state.message
                     }
 
                     if (state.isLoggedIn) {
+                        // Подгружаем подписки нового аккаунта (вкладка «Подписки», кнопки на витринах).
+                        shopModel.switchUser()
                         Toast.makeText(
                             requireContext(),
                             getString(R.string.welcome),
